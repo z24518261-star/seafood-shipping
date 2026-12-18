@@ -30,7 +30,7 @@
   .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
   .card-title{font-size:14px;font-weight:700;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
   .pill-group{display:flex;flex-wrap:wrap;gap:8px}
-  .pill{padding:9px 13px;border-radius:20px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:14px;font-weight:500;cursor:pointer}
+  .pill{white-space:nowrap;word-break:keep-all;padding:9px 13px;border-radius:20px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:14px;font-weight:500;cursor:pointer}
   .pill.selected{background:var(--primary);color:#fff;border-color:var(--primary);font-weight:600}
   .pill.camp.selected{background:var(--camp);border-color:var(--camp)}
   .tier-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
@@ -202,7 +202,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.0.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.0.1</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -2003,7 +2003,7 @@ var md = appState.dateStr? appState.dateStr.slice(5).replace('-', '/'): '';
 var msg = '📅 ' + md + '（' + appState.weekdayStr + '）宅配 & 出貨日報\n';
 msg += '━━━━━━━━━━━━━━\n';
 msg += '📦 網路總宅配件數：' + (bc.count + family.count) + ' 件\n';
-msg += '共 ' + bc.count + ' 件（運費 ' + money(bc.amt) + '）\n';
+msg += '【黑貓】共 ' + bc.count + ' 件（運費 ' + money(bc.amt) + '）\n';
 msg += '• 露營：' + bc.camp + ' 件\n';
 msg += '• 冷凍：' + bc.frozen + ' 件\n';
 msg += '• 冷藏：' + bc.chilled + ' 件\n';
@@ -2012,10 +2012,10 @@ var tierParts = Object.keys(bc.tiers).map(function (k) {
 return k.indexOf('追加:') === 0? k: k + '×' + bc.tiers[k];
 });
 if (tierParts.length) msg += ' └ 明細：' + tierParts.join('、') + '\n';
-msg += '' + family.count + ' 件（' + money(family.amt) + '）\n';
+msg += '【全家】' + family.count + ' 件（' + money(family.amt) + '）\n';
 Object.keys(otherLines).forEach(function (label) {
 var o = otherLines[label];
-msg += '' + o.count + ' 件' + (o.amt? '（' + money(o.amt) + '）': '') + '\n';
+msg += '【' + label + '】' + o.count + ' 件' + (o.amt? '（' + money(o.amt) + '）': '') + '\n';
 });
 if (dayunClients.length) {
 msg += '━━━━━━━━━━━━━━\n';
@@ -2024,12 +2024,14 @@ dayunClients.forEach(function (c) {
 msg += '• ' + c.name + '：' + c.count + ' 件 (' + money(c.amt) + ')\n';
 });
 }
-if (groupLines.length) {
 msg += '━━━━━━━━━━━━━━\n';
 msg += '🤝 團購出貨狀況：\n';
+if (groupLines.length) {
 groupLines.forEach(function (g) {
 msg += '▪️' + g.leader + ' ' + g.shortage + ' ' + g.payment + ' (' + g.delivery + ')\n';
 });
+} else {
+msg += '今日無團購\n';
 }
 msg += '━━━━━━━━━━━━━━\n';
 msg += '🦐 每日浮動進貨成本：' + money(purchaseAmt) + '\n';
@@ -2046,7 +2048,7 @@ msg += '• ' + item + (p.spec? '(' + p.spec + ')': '') + '：' + (p.qty || 0) +
 });
 });
 if (!prawns.length) msg += '• 今日無進貨紀錄\n';
-msg += '======\n';
+msg += '━━━━━━━━━━━━━━\n';
 msg += '⚠️ 目前缺貨追蹤：\n';
 var openShortages = appState.shortages || [];
 if (openShortages.length) {
