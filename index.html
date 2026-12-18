@@ -135,6 +135,9 @@
 .toggle-all-btn{width:100%;padding:13px;border:none;border-radius:10px;background:var(--camp);color:#fff;font-size:15px;font-weight:800;cursor:pointer;margin-bottom:12px}
 .agg-toggle{display:flex;gap:6px}
 .agg-toggle .pill{padding:6px 10px;font-size:12px}
+.trend-stale-notice{background:#fef7e0;color:#7a4a00;border:1px solid #f9ab00;border-radius:10px;padding:12px;font-size:15px;font-weight:800;line-height:1.5}
+#tab-trend .card.trend-stale{filter:grayscale(1);opacity:.45;pointer-events:none}
+.extra-parse-warn{background:#fce8e6;color:#a50e0e;border:1px solid #f2b8b5;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.5}
 </style>
 </head>
 <body>
@@ -187,7 +190,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.3.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.4.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -205,7 +208,7 @@
 
 <!-- 分頁 1：宅配 / 出貨登記 -->
 <div id="tab-ship" class="container">
-  <div id="shipEditBanner" class="edit-banner hidden"><span>✏️ 編輯模式：修改後送出會更新原紀錄（核對狀態重置）</span><button class="btn-small" onclick="cancelEditShip()">取消編輯</button></div>
+  <div id="shipEditBanner" class="edit-banner hidden"><span>✏️ 編輯模式：修改後送出會更新原紀錄（核對狀態重置）</span><button class="btn-small" onclick="cancelEditShip(true)">取消編輯</button></div>
   <div class="card">
     <div class="card-title">1. 出貨批次 &amp; 配送方式</div>
     <div style="margin-bottom:10px">
@@ -245,15 +248,16 @@
         <button class="btn-small" onclick="addExtraRow()">＋ 新增一筆</button>
       </div>
       <div id="extraRowsContainer"></div>
+      <div id="extraParseWarn" class="extra-parse-warn hidden"></div>
     </div>
   </div>
 
   <div id="otherMethodBox" class="card hidden">
     <div class="card-title">2. <span id="otherMethodTitle">大榮貨運</span> 件數與金額</div>
     <div class="input-row"><label>總件數 (件)</label>
-      <input type="number" id="otherCount" class="form-control" placeholder="例如：5" oninput="calcShipPreview()"></div>
+      <input type="number" inputmode="numeric" id="otherCount" class="form-control" placeholder="例如：5" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcShipPreview()"></div>
     <div class="input-row"><label id="otherAmtLabel">大榮運費（元）</label>
-      <input type="number" id="otherAmt" class="form-control" placeholder="例如：1200" oninput="calcShipPreview()"></div>
+      <input type="number" inputmode="numeric" id="otherAmt" class="form-control" placeholder="例如：1200" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcShipPreview()"></div>
   </div>
 
   <div class="card">
@@ -275,20 +279,20 @@
 
 <!-- 分頁 2：泰國蝦收費 -->
 <div id="tab-prawn" class="container hidden">
-  <div id="prawnEditBanner" class="edit-banner hidden"><span>✏️ 編輯模式：修改後送出會更新原紀錄（核對狀態重置）</span><button class="btn-small" onclick="cancelEditPrawn()">取消編輯</button></div>
+  <div id="prawnEditBanner" class="edit-banner hidden"><span>✏️ 編輯模式：修改後送出會更新原紀錄（核對狀態重置）</span><button class="btn-small" onclick="cancelEditPrawn(true)">取消編輯</button></div>
   <div id="prawnWeekdayWarn" class="warn-banner hidden">⚠️ 提醒：今天是 <span id="warnWeekdayName"></span>，常態無泰國蝦（若特殊情況仍可照常填寫）。</div>
   <div class="card">
     <div class="card-title">1. 泰國蝦重量與金額</div>
     <div class="input-row"><label>公蝦重量 (斤) × <span id="lblMalePrice">380</span> 元</label>
-      <input type="number" step="0.1" id="maleWeight" class="form-control" placeholder="0" oninput="calcPrawnPreview()"></div>
+      <input type="number" step="0.1" inputmode="decimal" id="maleWeight" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
     <div class="input-row"><label>綜合蝦重量 (斤) × <span id="lblMixPrice">300</span> 元</label>
-      <input type="number" step="0.1" id="mixWeight" class="form-control" placeholder="0" oninput="calcPrawnPreview()"></div>
-    <div class="input-row" style="margin-bottom:0"><label>大榮 / 手收 / 其他加減金額 (元，選填)</label>
+      <input type="number" step="0.1" inputmode="decimal" id="mixWeight" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
+    <div class="input-row" style="margin-bottom:0"><label>折讓／手收／特殊加減（不含大榮宅配）(元，選填)</label>
       <div class="sign-toggle" id="prawnSignToggle">
         <button class="pill selected" onclick="setPrawnSign(1,this)">＋ 加項</button>
         <button class="pill" onclick="setPrawnSign(-1,this)">－ 扣項</button>
       </div>
-      <input type="number" id="prawnOtherAmt" class="form-control" placeholder="只打正數，扣款先點上方「－ 扣項」" oninput="calcPrawnPreview()"></div>
+      <input type="number" inputmode="numeric" id="prawnOtherAmt" class="form-control" placeholder="只打正數；若打負號會自動切成扣項" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" onkeydown="prawnOtherKeydown(event)" oninput="handlePrawnOtherInput(this)"></div>
   </div>
   <div class="card">
     <div class="card-title">2. 填單人與付款人</div>
@@ -298,7 +302,7 @@
       <input type="text" id="prawnCustomPayer" class="form-control" placeholder="若非上方人員（如特定客戶/盤商）請直接輸入名稱" oninput="calcPrawnPreview()"></div>
     <div class="input-row"><label>節日 / 檔期標記（AI 預估叫貨量用）</label><select id="prawnHoliday" class="form-control"></select></div>
     <div class="input-row" style="margin-bottom:0"><label>備註</label>
-      <input type="text" id="prawnNote" class="form-control" placeholder="例如：400手收、大榮運費"></div>
+      <input type="text" id="prawnNote" class="form-control" placeholder="例如：400手收、折讓（大榮宅配請填出貨頁）"></div>
   </div>
   <div class="submit-bar hidden" id="prawnSubmitBar">
     <button id="prawnSummaryShortcut" class="summary-shortcut hidden" onclick="goSummaryTab()">👉 去看今日對帳＆分享 LINE</button>
@@ -352,8 +356,8 @@
           <button onclick="shiftTrendMonth(1)" aria-label="下一個月">›</button>
         </div>
         <div class="custom-dates">
-          <label>開始日期<input type="date" id="trendStartDate"></label>
-          <label>結束日期<input type="date" id="trendEndDate"></label>
+          <label>開始日期<input type="date" id="trendStartDate" onchange="setTrendStale(true)"></label>
+          <label>結束日期<input type="date" id="trendEndDate" onchange="setTrendStale(true)"></label>
         </div>
         <button class="query-btn" onclick="applyCustomTrend()">查詢這個區間</button>
       </div>
@@ -363,10 +367,11 @@
         <button class="pill" onclick="selectTrendTopic('prawn',this)">🦐 只看泰國蝦</button>
       </div>
       <div id="trendRange" class="range-label"></div>
+      <div id="trendStaleNotice" class="trend-stale-notice hidden">⚠️ 請選擇區間後按「查詢這個區間」；下方灰色圖表仍為上一區間，尚未更新。</div>
     </div>
   </div>
   <div class="card" data-topic="all"><div class="card-title">區間合計（日均只除實際有紀錄天數）</div><div id="trendTotals" class="trend-summary">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title"><span id="shipChartTitle">每日出貨件數（柱）＋黑貓運費（線）</span><span id="shipAggToggle" class="agg-toggle hidden"><button class="pill selected" onclick="selectShipAgg('day',this)">按日看</button><button class="pill" onclick="selectShipAgg('week',this)">按週彙總看</button></span></div><div class="chart-box"><canvas id="chartShip"></canvas></div><div id="trendDaily">載入中…</div></div>
+  <div class="card" data-topic="ship"><div class="card-title"><span id="shipChartTitle">每日出貨件數（柱）＋黑貓運費（線）</span><span id="shipAggToggle" class="agg-toggle"><button class="pill selected" onclick="selectShipAgg('day',this)">按日看</button><button class="pill" onclick="selectShipAgg('week',this)">按週彙總看</button></span></div><div class="chart-box"><canvas id="chartShip"></canvas></div><div id="trendDaily">載入中…</div></div>
   <div class="card" data-topic="prawn"><div class="card-title">每日泰國蝦斤數（堆疊，★=節日檔期）</div><div class="legend-note"><span><i style="background:#0f9d58"></i>綜合蝦</span><span><i style="background:#e37400"></i>公蝦</span><span><i style="background:#b7dfc2"></i>週一/三常態休（淡色，X 軸標「休」）</span></div><div class="chart-box"><canvas id="chartPrawn"></canvas></div><div id="trendPrawnDaily"></div></div>
   <div class="card" data-topic="prawn"><div class="card-title">星期別備貨模型（平均斤數，柱頂為數字，只除實際有紀錄天數）</div><div class="chart-box small"><canvas id="chartWeekday"></canvas></div><div id="trendWeekday">載入中…</div></div>
   <div class="card" data-topic="all"><div class="card-title">節日/檔期分類統計</div><div id="trendHoliday">載入中…</div></div>
@@ -388,12 +393,19 @@ trendDays: 7, trendLoadedFor: '', trendMode: 'thisMonth', trendStart: '', trendE
 shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', handler: '', payer: '', tierCounts: {}},
 prawnForm: { handler: '', payer: ''},
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
-prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false
+prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
+currentTab: 'ship', lastSummaryLoadedAt: 0, lastTrendLoadedAt: 0, trendStale: false,
+adminIdleTimer: null, editExtraPreserved: null
 };
 
 window.onload = function () {
 try { appState.adminPin = sessionStorage.getItem('shipping_admin_pin') || ''; } catch (e) {}
 updateAdminBtn();
+resetAdminIdleTimer();
+['click', 'input', 'keydown', 'touchstart'].forEach(function (eventName) {
+document.addEventListener(eventName, resetAdminIdleTimer, { passive: true });
+});
+document.addEventListener('visibilitychange', onVisibilityChange);
 setShareLock(true);
 // 第二次開啟先顯示今天的快取秒開畫面，背景再抓最新資料更新；
 // 快取只供顯示，分享鈕鎖定到背景同步完成，避免分享到過期戰報。
@@ -509,6 +521,46 @@ if (!btn) return;
 btn.innerText = isAdmin() ? '🔓 管理中（點按鎖定）' : '🔒 管理';
 btn.classList.toggle('unlocked', isAdmin());
 }
+var ADMIN_IDLE_MS = 15 * 60 * 1000;
+function clearAdminIdleTimer() {
+if (appState.adminIdleTimer) clearTimeout(appState.adminIdleTimer);
+appState.adminIdleTimer = null;
+}
+function resetAdminIdleTimer() {
+clearAdminIdleTimer();
+if (!isAdmin()) return;
+appState.adminIdleTimer = setTimeout(function () {
+lockAdmin(true);
+}, ADMIN_IDLE_MS);
+}
+function lockAdmin(auto) {
+if (!isAdmin()) { clearAdminIdleTimer(); return; }
+appState.adminPin = '';
+try { sessionStorage.removeItem('shipping_admin_pin'); } catch (e) {}
+clearAdminIdleTimer();
+updateAdminBtn();
+renderSummaryUI();
+showToast(auto
+? '⏰ 管理模式已閒置 15 分鐘，自動鎖定；核對、刪除、編輯按鈕已隱藏。'
+: '已鎖定管理模式，核對、刪除、編輯按鈕已隱藏。', 'info');
+}
+function onVisibilityChange() {
+if (document.hidden || document.visibilityState === 'hidden') return;
+var now = Date.now();
+var summaryStale = !appState.lastSummaryLoadedAt || now - appState.lastSummaryLoadedAt > 60000;
+var trendStale = appState.currentTab === 'trend' &&
+(!appState.lastTrendLoadedAt || now - appState.lastTrendLoadedAt > 60000);
+if (summaryStale) {
+var dateEl = document.getElementById('globalDate');
+loadData((dateEl && dateEl.value) || appState.dateStr || null, true);
+}
+if (trendStale && !appState.trendStale) loadTrend(true);
+}
+function normalizeNumericInput(el, fillZero) {
+if (!el) return;
+if (String(el.value).trim() === '' && fillZero) el.value = '0';
+// 斤數/金額欄失焦維持空白，計算時一律以 0 處理，避免 placeholder 被 0 蓋掉。
+}
 
 var toastTimer = null;
 function showToast(msg, type) {
@@ -558,6 +610,7 @@ api('verifyPin', { pin: pin}).then(function () {
 appState.adminPin = pin;
 try { sessionStorage.setItem('shipping_admin_pin', pin);} catch (e) {}
 updateAdminBtn();
+resetAdminIdleTimer();
 renderSummaryUI();
 closePinModal();
 showToast('✅ 管理模式已解鎖，可核對、刪除、編輯。', 'success');
@@ -632,11 +685,7 @@ showTextModal(modalTitle, text);
 }
 function toggleAdmin() {
 if (isAdmin()) {
-appState.adminPin = '';
-try { sessionStorage.removeItem('shipping_admin_pin');} catch (e) {}
-updateAdminBtn();
-renderSummaryUI();
-showToast('已鎖定管理模式，核對、刪除、編輯按鈕已隱藏。', 'info');
+lockAdmin(false);
 return;
 }
 openPinModal();
@@ -700,7 +749,7 @@ appState.suppressShortcutHide = true;
 calcShipPreview();
 calcPrawnPreview();
 appState.suppressShortcutHide = false;
-if (fresh) setShareLock(false);
+if (fresh) { appState.lastSummaryLoadedAt = Date.now(); setShareLock(false); }
 }
 
 function loadData(dateStr, background) {
@@ -723,6 +772,7 @@ if (d) { updateNonTodayBanner(d); loadData(d); }
 }
 
 function switchTab(tabName, btn) {
+appState.currentTab = tabName;
 document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active');});
 btn.classList.add('active');
 ['ship', 'prawn', 'summary', 'trend'].forEach(function (t) {
@@ -751,8 +801,8 @@ box.innerHTML =
 '<div class="tier-label">' + esc(tierLabel(t)) + '</div>' +
 '<div class="stepper">' +
 '<button class="step-btn" onclick="stepTier(' + t.price + ',-1)">-</button>' +
-'<input type="number" class="step-input" id="tier_' + t.price + '" value="' +
-Number(appState.shipForm.tierCounts[t.price] || 0) + '" min="0" oninput="inputTier(' + t.price + ',this.value)">' +
+ '<input type="number" inputmode="numeric" class="step-input" id="tier_' + t.price + '" value="' +
+Number(appState.shipForm.tierCounts[t.price] || 0) + '" min="0" onfocus="this.select()" onblur="normalizeTierInput(' + t.price + ',this)" oninput="inputTier(' + t.price + ',this.value)">' +
 '<button class="step-btn" onclick="stepTier(' + t.price + ',1)">+</button></div>';
 tierGrid.appendChild(box);
 });
@@ -848,6 +898,10 @@ function inputTier(price, val) {
 appState.shipForm.tierCounts[price] = Math.max(0, Number(val || 0));
 calcShipPreview();
 }
+function normalizeTierInput(price, el) {
+if (String(el.value).trim() === '') el.value = '0';
+inputTier(price, el.value);
+}
 function resetBlackCat() {
 if (!appState.config) return;
 appState.config.blackCatTiers.forEach(function (t) {
@@ -856,16 +910,47 @@ var el = document.getElementById('tier_' + t.price);
 if (el) el.value = 0;
 });
 document.getElementById('extraRowsContainer').innerHTML = '';
+clearExtraParseWarning();
 calcShipPreview();
 }
 function addExtraRow() {
 var div = document.createElement('div');
 div.className = 'extra-row';
 div.innerHTML =
-'<input type="number" class="ex-price" placeholder="單價(元)" oninput="calcShipPreview()"><span>×</span>' +
-'<input type="number" class="ex-qty" placeholder="件數" value="1" oninput="calcShipPreview()">' +
+ '<input type="number" inputmode="numeric" class="ex-price" placeholder="單價(元)" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcShipPreview()"><span>×</span>' +
+'<input type="number" inputmode="numeric" class="ex-qty" placeholder="件數" value="1" onfocus="this.select()" onblur="normalizeNumericInput(this,true)" oninput="calcShipPreview()">' +
 '<button class="btn-del" onclick="this.parentElement.remove();calcShipPreview()">✕</button>';
 document.getElementById('extraRowsContainer').appendChild(div);
+}
+function parseExtraDetail(detail) {
+var raw = String(detail || '').trim();
+if (!raw) return { ok: true, rows: [], totalAmt: 0, totalQty: 0 };
+var rows = [], totalAmt = 0, totalQty = 0, ok = true;
+raw.split(/[,，;；]/).forEach(function (part) {
+var text = part.trim();
+if (!text) return;
+var m = text.match(/^(\d+(?:\.\d+)?)\s*(?:元)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(?:件)?$/);
+if (!m) { ok = false; return; }
+var price = Number(m[1]), qty = Number(m[2]);
+rows.push({ price: price, qty: qty });
+totalAmt += price * qty;
+totalQty += qty;
+});
+return { ok: ok && rows.length > 0, rows: rows, totalAmt: totalAmt, totalQty: totalQty };
+}
+function clearExtraParseWarning() {
+appState.editExtraPreserved = null;
+var warn = document.getElementById('extraParseWarn');
+if (warn) { warn.innerText = ''; warn.classList.add('hidden'); }
+}
+function setExtraParseWarning(preserved) {
+appState.editExtraPreserved = preserved;
+var warn = document.getElementById('extraParseWarn');
+if (warn) {
+warn.innerText = '⚠️ 原追加明細「' + preserved.detail + '」無法可靠解析，已保留原追加 ' +
+preserved.count + ' 件 / ' + money(preserved.amt) + '，不會歸零；請人工確認後再儲存。';
+warn.classList.remove('hidden');
+}
 }
 function getExtrasFromDOM() {
 var arr = [];
@@ -885,6 +970,10 @@ var c = Number(appState.shipForm.tierCounts[t.price] || 0);
 count += c; amt += c * t.price;
 });
 getExtrasFromDOM().forEach(function (ex) { count += ex.qty; amt += ex.price * ex.qty;});
+if (appState.editExtraPreserved) {
+count += Number(appState.editExtraPreserved.count || 0);
+amt += Number(appState.editExtraPreserved.amt || 0);
+}
 } else {
 count = Number(document.getElementById('otherCount').value || 0);
 amt = Number(document.getElementById('otherAmt').value || 0);
@@ -909,6 +998,7 @@ var c = Number(f.tierCounts[t.price] || 0);
 if (c > 0) detail.push(t.price + '×' + c);
 });
 getExtrasFromDOM().forEach(function (ex) { detail.push('追加' + ex.price + '×' + ex.qty); });
+if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
 } else {
 var oc = Number(document.getElementById('otherCount').value || 0);
 var oa = Number(document.getElementById('otherAmt').value || 0);
@@ -933,10 +1023,37 @@ c.querySelectorAll('.pill').forEach(function (b) {
 b.classList.toggle('selected', b.innerText === value);
 });
 }
-function cancelEditShip() {
+function cancelEditShip(clearForm) {
 appState.editingShipId = '';
 document.getElementById('shipEditBanner').classList.add('hidden');
 document.getElementById('shipSubmitBtn').innerText = '送出出貨單';
+if (!clearForm) return;
+appState.shipForm = { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', handler: '', payer: '', tierCounts: {} };
+if (appState.config) appState.config.blackCatTiers.forEach(function (t) {
+appState.shipForm.tierCounts[t.price] = 0;
+});
+document.querySelectorAll('#batchPills .pill').forEach(function (b) { b.classList.remove('selected'); });
+setPillSelected('channelPills', '官網/蝦皮');
+document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
+b.classList.toggle('selected', i === 0);
+});
+document.getElementById('blackCatBox').classList.remove('hidden');
+document.getElementById('otherMethodBox').classList.add('hidden');
+updateOtherAmtLabel('黑貓宅配');
+document.getElementById('otherCount').value = '';
+document.getElementById('otherAmt').value = '';
+document.getElementById('extraRowsContainer').innerHTML = '';
+clearExtraParseWarning();
+document.getElementById('shipNote').value = '';
+var holiday = document.getElementById('shipHoliday');
+if (holiday.options.length) holiday.selectedIndex = 0;
+var today = todayStrLocal();
+document.getElementById('globalDate').value = today;
+updateNonTodayBanner(today);
+renderConfigUI();
+calcShipPreview();
+loadData(today);
+showToast('已取消編輯，表單已清空並回到今天。', 'info');
 }
 function editShip(id) {
 if (!isAdmin()) { showToast('請先解鎖管理模式才能編輯。', 'warn'); return; }
@@ -949,11 +1066,14 @@ appState.shipForm.method = s.method;
 appState.shipForm.channel = (!s.channel || s.channel === '-') ? '官網/蝦皮' : s.channel;
 appState.shipForm.handler = s.handler;
 appState.shipForm.payer = s.payer;
-appState.shipForm.tierCounts = {
-130: s.t130, 155: s.t155, 160: s.t160, 210: s.t210,
-225: s.t225, 270: s.t270, 400: s.t400
-};
+appState.shipForm.tierCounts = {};
+var configPrices = {};
+(appState.config ? appState.config.blackCatTiers : []).forEach(function (t) {
+configPrices[t.price] = true;
+appState.shipForm.tierCounts[t.price] = Number(s['t' + t.price] || 0);
+});
 document.getElementById('globalDate').value = s.date;
+updateNonTodayBanner(s.date);
 setPillSelected('batchPills', s.batch);
 document.querySelectorAll('#methodPills .pill').forEach(function (b) {
 var on = b.innerText.indexOf(s.method) >= 0;
@@ -970,16 +1090,47 @@ document.getElementById('otherCount').value = s.totalCount;
 document.getElementById('otherAmt').value = s.totalAmt;
 }
 document.getElementById('extraRowsContainer').innerHTML = '';
-if (s.extraDetail) {
-s.extraDetail.split(',').forEach(function (part) {
-var m = part.trim().match(/(\d+)元×(\d+)/);
-if (!m) return;
+clearExtraParseWarning();
+if (isBlackCat) {
+var parsed = parseExtraDetail(s.extraDetail);
+var parsedMatches = parsed.ok && Math.round(parsed.totalAmt) === Math.round(Number(s.extraAmt || 0));
+var knownCount = 0;
+Object.keys(appState.shipForm.tierCounts).forEach(function (price) {
+knownCount += Number(appState.shipForm.tierCounts[price] || 0);
+});
+// 舊固定欄位費率若已不在目前 config，轉成追加列保留，避免改費率後編輯吃掉舊件數。
+[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
+var qty = Number(s['t' + price] || 0);
+if (qty > 0 && !configPrices[price]) {
 addExtraRow();
 var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
 var row = rows[rows.length - 1];
-row.querySelector('.ex-price').value = m[1];
-row.querySelector('.ex-qty').value = m[2];
+row.querySelector('.ex-price').value = price;
+row.querySelector('.ex-qty').value = qty;
+knownCount += qty;
+}
 });
+if (s.extraDetail && parsedMatches) {
+parsed.rows.forEach(function (ex) {
+if (configPrices[ex.price]) {
+appState.shipForm.tierCounts[ex.price] =
+Number(appState.shipForm.tierCounts[ex.price] || 0) + ex.qty;
+} else {
+addExtraRow();
+var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
+var row = rows[rows.length - 1];
+row.querySelector('.ex-price').value = ex.price;
+row.querySelector('.ex-qty').value = ex.qty;
+}
+});
+} else if (s.extraDetail || Number(s.extraAmt || 0) !== 0) {
+var preservedCount = Math.max(0, Number(s.totalCount || 0) - knownCount);
+setExtraParseWarning({
+detail: s.extraDetail || '（無明細）',
+amt: Math.round(Number(s.extraAmt || 0)),
+count: preservedCount
+});
+}
 }
 document.getElementById('shipHoliday').value = s.holiday || '平常日';
 document.getElementById('shipNote').value = s.note || '';
@@ -1010,7 +1161,10 @@ otherCount: document.getElementById('otherCount').value,
 otherAmt: document.getElementById('otherAmt').value,
 handler: appState.shipForm.handler,
 payer: appState.shipForm.payer,
-note: document.getElementById('shipNote').value
+note: document.getElementById('shipNote').value,
+preservedExtraDetail: appState.editExtraPreserved ? appState.editExtraPreserved.detail : '',
+preservedExtraAmt: appState.editExtraPreserved ? appState.editExtraPreserved.amt : 0,
+preservedExtraCount: appState.editExtraPreserved ? appState.editExtraPreserved.count : 0
 };
 var editing = appState.editingShipId;
 setShareLock(true);
@@ -1038,8 +1192,31 @@ showError('儲存失敗（尚未存入）：' + err.message, submitShipping);
 
 function setPrawnSign(sign, btn) {
 appState.prawnOtherSign = sign;
-btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected'); });
-btn.classList.add('selected');
+var buttons = btn && btn.parentElement
+? btn.parentElement.querySelectorAll('.pill')
+: document.querySelectorAll('#prawnSignToggle .pill');
+buttons.forEach(function (b, i) {
+b.classList.toggle('selected', (i === 0) === (sign > 0));
+});
+calcPrawnPreview();
+}
+function switchPrawnToDeduction(input) {
+var wasDeduction = appState.prawnOtherSign < 0;
+input.value = String(input.value || '').replace(/[-－]/g, '');
+setPrawnSign(-1, document.querySelectorAll('#prawnSignToggle .pill')[1]);
+if (!wasDeduction) showToast('偵測到負號，已自動切換為「－扣項」。', 'warn');
+}
+function prawnOtherKeydown(event) {
+if (event.key === '-' || event.key === '－') {
+event.preventDefault();
+switchPrawnToDeduction(event.target);
+}
+}
+function handlePrawnOtherInput(input) {
+if (/[-－]/.test(String(input.value || ''))) {
+switchPrawnToDeduction(input);
+return;
+}
 calcPrawnPreview();
 }
 function prawnOtherSigned() {
@@ -1063,8 +1240,8 @@ if (!el) return;
 var parts = [];
 if (mw > 0) parts.push('公蝦' + mw + '斤');
 if (xw > 0) parts.push('綜合' + xw + '斤');
-if (oth > 0) parts.push('加項' + oth);
-if (oth < 0) parts.push('扣項' + Math.abs(oth));
+if (oth > 0) parts.push('折讓/手收加項' + oth);
+if (oth < 0) parts.push('折讓/手收扣項' + Math.abs(oth));
 if (!parts.length) parts.push('尚未輸入斤數');
 if (appState.prawnForm.handler) parts.push('填單 ' + appState.prawnForm.handler);
 var custom = document.getElementById('prawnCustomPayer').value.trim();
@@ -1072,10 +1249,25 @@ var payer = custom || appState.prawnForm.payer;
 parts.push(payer ? '付款 ' + payer : '未選付款人');
 el.innerText = parts.join('｜');
 }
-function cancelEditPrawn() {
+function cancelEditPrawn(clearForm) {
 appState.editingPrawnId = '';
 document.getElementById('prawnEditBanner').classList.add('hidden');
 document.getElementById('prawnSubmitBtn').innerText = '送出泰國蝦';
+if (!clearForm) return;
+appState.prawnForm = { handler: '', payer: '' };
+['maleWeight', 'mixWeight', 'prawnOtherAmt', 'prawnCustomPayer', 'prawnNote'].forEach(function (id) {
+document.getElementById(id).value = '';
+});
+setPrawnSign(1, document.querySelectorAll('#prawnSignToggle .pill')[0]);
+var holiday = document.getElementById('prawnHoliday');
+if (holiday.options.length) holiday.selectedIndex = 0;
+var today = todayStrLocal();
+document.getElementById('globalDate').value = today;
+updateNonTodayBanner(today);
+renderConfigUI();
+calcPrawnPreview();
+loadData(today);
+showToast('已取消編輯，表單已清空並回到今天。', 'info');
 }
 function editPrawn(id) {
 if (!isAdmin()) { showToast('請先解鎖管理模式才能編輯。', 'warn'); return; }
@@ -1088,6 +1280,7 @@ var inList = appState.config && appState.config.payerList.indexOf(p.payer) >= 0;
 appState.prawnForm.payer = inList ? p.payer : '';
 document.getElementById('prawnCustomPayer').value = inList ? '' : (p.payer || '');
 document.getElementById('globalDate').value = p.date;
+updateNonTodayBanner(p.date);
 document.getElementById('maleWeight').value = p.maleWeight || '';
 document.getElementById('mixWeight').value = p.mixWeight || '';
 // 負數自動切扣項，輸入框只顯示正數（iPhone 數字鍵盤無負號）
@@ -1183,9 +1376,19 @@ showError('更新失敗（狀態已還原）：' + err.message, function () { to
 
 // 一鍵全數核對（管理模式 + 有未核對才顯示按鈕）
 function uncheckedCounts() {
-var ship = appState.shippingRows.filter(function (r) { return r.status !== '已確認'; }).length;
-var prawn = appState.prawnRows.filter(function (r) { return r.status !== '已確認'; }).length;
-return { ship: ship, prawn: prawn, total: ship + prawn };
+var shipRows = appState.shippingRows.filter(function (r) { return r.status !== '已確認'; });
+var prawnRows = appState.prawnRows.filter(function (r) { return r.status !== '已確認'; });
+return {
+ship: shipRows.length,
+prawn: prawnRows.length,
+total: shipRows.length + prawnRows.length,
+shipCount: shipRows.reduce(function (sum, r) { return sum + Number(r.totalCount || 0); }, 0),
+shipAmt: shipRows.reduce(function (sum, r) { return sum + Number(r.totalAmt || 0); }, 0),
+prawnWeight: Math.round(prawnRows.reduce(function (sum, r) {
+return sum + Number(r.maleWeight || 0) + Number(r.mixWeight || 0);
+}, 0) * 10) / 10,
+prawnAmt: prawnRows.reduce(function (sum, r) { return sum + Number(r.totalAmt || 0); }, 0)
+};
 }
 function renderToggleAllBtn() {
 var btn = document.getElementById('toggleAllBtn');
@@ -1206,8 +1409,10 @@ if (!c.total) { showToast('本日已全部核對完成。', 'info'); return; }
 pendingConfirmAction = 'toggleAll';
 document.getElementById('confirmModalTitle').innerText = '✅ 本日一鍵全部確認？';
 document.getElementById('confirmSummary').innerText =
-appState.dateStr + ' 未核對共 ' + c.total + ' 筆\n出貨 ' + c.ship + ' 筆、泰國蝦 ' + c.prawn +
-' 筆\n全部標記為「已確認」？';
+appState.dateStr + ' 未核對共 ' + c.total + ' 筆\n' +
+'出貨共 ' + c.shipCount + ' 件 / ' + money(c.shipAmt) + '（' + c.ship + ' 筆）\n' +
+'泰國蝦共 ' + c.prawnWeight + ' 斤（公+綜合） / ' + money(c.prawnAmt) + '（' + c.prawn + ' 筆）\n' +
+'請先核對以上總數，再全部標記為「已確認」。';
 var btn = document.getElementById('confirmModalBtn');
 btn.disabled = false;
 btn.innerText = '確定全部確認';
@@ -1323,7 +1528,7 @@ return '<div class="batch-item prawn' + (p.status === '已確認'? ' confirmed':
 '<div class="batch-head"><span>公蝦 ' + p.maleWeight + '斤 / 綜合 ' + p.mixWeight + '斤' + statusTagHtml(p) + '</span>' +
 '<span>' + money(p.totalAmt) + '</span></div>' +
 '<div style="color:var(--muted)">填單：' + esc(p.handler) + ' ｜ 付款/對象：' + esc(p.payer) +
-(p.otherAmt? ' ｜ 其他金額:' + money(p.otherAmt): '') +
+(p.otherAmt? ' ｜ 折讓/手收/特殊加減:' + money(p.otherAmt): '') +
 (p.note? ' ｜ 備註：' + esc(p.note): '') + '</div>' +
 recordActionsHtml('prawn', p) + '</div>';
 }).join('');
@@ -1363,9 +1568,9 @@ if (box.t400) arr.push('400外島×' + box.t400);
 if (box.extras.length) arr.push('追加:' + box.extras.join(','));
 return arr.length? '\n └ ' + arr.join('、'): '';
 }
-var maleW = 0, mixW = 0, prawnTotalAmt = 0;
+var maleW = 0, mixW = 0, prawnTotalAmt = 0, prawnOtherAmt = 0;
 prawns.forEach(function (p) {
-maleW += p.maleWeight; mixW += p.mixWeight; prawnTotalAmt += p.totalAmt;
+maleW += p.maleWeight; mixW += p.mixWeight; prawnTotalAmt += p.totalAmt; prawnOtherAmt += Number(p.otherAmt || 0);
 if (p.handler) handlers[p.handler] = true;
 });
 
@@ -1384,6 +1589,8 @@ msg += '━━━━━━━━━━━━━━\n';
 if (prawns.length > 0) {
 msg += '🦐 泰國蝦：公蝦 ' + (Math.round(maleW * 10) / 10) + '斤 / 綜合 ' + (Math.round(mixW * 10) / 10) + '斤\n';
 msg += '💰 蝦類總金額：' + money(prawnTotalAmt) + '\n';
+if (prawnOtherAmt !== 0) msg += '🧾 折讓／手收／特殊加減（不含大榮宅配）：' +
+(prawnOtherAmt > 0 ? '+' : '-') + money(Math.abs(prawnOtherAmt)) + '\n';
 } else {
 msg += '🦐 泰國蝦：今日無紀錄\n';
 }
@@ -1440,6 +1647,14 @@ document.querySelectorAll('#trendPresetPills .pill').forEach(function (b, i) {
 b.classList.toggle('selected', i === map[mode]);
 });
 }
+function setTrendStale(stale) {
+appState.trendStale = !!stale;
+var notice = document.getElementById('trendStaleNotice');
+if (notice) notice.classList.toggle('hidden', !stale);
+document.querySelectorAll('#tab-trend [data-topic]').forEach(function (card) {
+card.classList.toggle('trend-stale', !!stale);
+});
+}
 function selectTrendPreset(mode, btn) {
 appState.trendMode = mode;
 setTrendPillsSelected(mode);
@@ -1447,9 +1662,11 @@ var box = document.getElementById('customRangeBox');
 if (mode === 'custom') {
 box.classList.remove('hidden');
 initCustomTrendInputs();
-return; // 等使用者按查詢或切月份
+setTrendStale(true);
+return; // 等使用者按查詢或切月份；下方圖表先灰階標示為上一區間
 }
 box.classList.add('hidden');
+setTrendStale(false);
 var range = trendRangeForMode(mode);
 appState.trendStart = range.start;
 appState.trendEnd = range.end;
@@ -1540,18 +1757,23 @@ return '<div class="bar-row"><div class="bar-head"><span>' + esc(label) + '</spa
 esc(valueText) + '</strong></div><div class="bar-track"><div class="bar-fill ' + (cls || '') +
 '" style="width:' + w + '%"></div></div></div>';
 }
-function loadTrend() {
+function loadTrend(background) {
 if (!appState.trendStart || !appState.trendEnd) {
 var range = trendRangeForMode(appState.trendMode || 'thisMonth');
 appState.trendStart = range.start;
 appState.trendEnd = range.end;
 }
-showLoading(true, '載入趨勢中…');
+if (!background) showLoading(true, '載入趨勢中…');
 api('trend', { startDate: appState.trendStart, endDate: appState.trendEnd }).then(function (res) {
-hideError(); appState.trendData = res; renderTrend(res); showLoading(false);
+hideError();
+appState.trendData = res;
+appState.lastTrendLoadedAt = Date.now();
+renderTrend(res);
+setTrendStale(false);
+showLoading(false);
 }).catch(function (err) {
 showLoading(false);
-showError('趨勢載入失敗：' + err.message, loadTrend);
+showError('趨勢載入失敗：' + err.message, function () { loadTrend(background); });
 });
 }
 function pctChange(cur, prev) {
@@ -1609,21 +1831,24 @@ var groups = [];
 for (var i = 0; i < daily.length; i += 7) {
 var slice = daily.slice(i, i + 7);
 var g = {
-label: '第' + (groups.length + 1) + '週 ' +
+label: '第' + (groups.length + 1) + '週(' + slice.length + '天) ' +
 slice[0].date.slice(5).replace('-', '/') + '~' +
 slice[slice.length - 1].date.slice(5).replace('-', '/'),
-totalCount: 0, blackCatAmt: 0
+days: slice.length,
+totalCount: 0, blackCatAmt: 0, avgCount: 0, avgAmt: 0
 };
 slice.forEach(function (d) { g.totalCount += d.totalCount; g.blackCatAmt += d.blackCatAmt; });
+g.avgCount = Math.round((g.totalCount / g.days) * 10) / 10;
+g.avgAmt = Math.round(g.blackCatAmt / g.days);
 groups.push(g);
 }
 return groups;
 }
 function renderShipChart(res) {
-var useWeek = appState.shipAgg === 'week' && res.daily.length > 14;
-var labels, counts, amts;
+var useWeek = appState.shipAgg === 'week';
+var labels, counts, amts, groups = null;
 if (useWeek) {
-var groups = weeklyGroups(res.daily);
+groups = weeklyGroups(res.daily);
 labels = groups.map(function (g) { return g.label; });
 counts = groups.map(function (g) { return g.totalCount; });
 amts = groups.map(function (g) { return g.blackCatAmt; });
@@ -1652,14 +1877,22 @@ borderColor: 'rgba(154,160,166,0.55)', borderDash: [6, 4], pointRadius: 0, borde
 },
 options: {
 responsive: true, maintainAspectRatio: false,
+layout: { padding: { top: 20 } },
 interaction: { mode: 'index', intersect: false },
 scales: {
 x: { ticks: xTicks() },
-y: { beginAtZero: true, title: { display: true, text: '件' } },
-y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false },
+y: { beginAtZero: true, grace: '15%', title: { display: true, text: '件' } },
+y1: { beginAtZero: true, grace: '15%', position: 'right', grid: { drawOnChartArea: false },
 title: { display: true, text: '運費 $' } }
 },
-plugins: { legend: { labels: { boxWidth: 12, font: { size: 11 } } } }
+plugins: {
+legend: { labels: { boxWidth: 12, font: { size: 11 } } },
+tooltip: { callbacks: { footer: function (items) {
+if (!useWeek || !groups) return '';
+var g = groups[items[0].dataIndex];
+return ['本週 ' + g.days + ' 天', '日均：' + g.avgCount + ' 件 / ' + money(g.avgAmt)];
+} } }
+}
 }
 });
 var maxCount = 0;
@@ -1680,13 +1913,7 @@ document.getElementById('trendRange').innerText =
 '（共 ' + res.days + ' 天，實際有紀錄 ' + res.totals.recordDays + ' 天；前一期 ' +
 (res.prevStartDate || '') + ' ～ ' + (res.prevEndDate || '').slice(5) + '）';
 var aggToggle = document.getElementById('shipAggToggle');
-if (aggToggle) aggToggle.classList.toggle('hidden', res.daily.length <= 14);
-if (res.daily.length <= 14) {
-appState.shipAgg = 'day';
-document.querySelectorAll('#shipAggToggle .pill').forEach(function (b, i) {
-b.classList.toggle('selected', i === 0);
-});
-}
+if (aggToggle) aggToggle.classList.remove('hidden'); // 短區間也可按週彙總，不做假按鈕
 var t = res.totals, prev = res.prevTotals || {};
 var recDays = Math.max(1, t.recordDays || 0);
 var perShip = t.blackCatCount ? Math.round(t.blackCatAmt / t.blackCatCount) : 0;
@@ -1728,7 +1955,7 @@ responsive: true, maintainAspectRatio: false,
 interaction: { mode: 'index', intersect: false },
 scales: {
 x: { stacked: true, ticks: xTicks() },
-y: { stacked: true, beginAtZero: true, title: { display: true, text: '斤' } }
+y: { stacked: true, beginAtZero: true, grace: '10%', title: { display: true, text: '斤' } }
 },
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
@@ -1755,8 +1982,8 @@ datasets: [
 },
 options: {
 responsive: true, maintainAspectRatio: false,
-layout: { padding: { top: 16 } },
-scales: { y: { beginAtZero: true, title: { display: true, text: '斤/天' } } },
+layout: { padding: { top: 24 } },
+scales: { y: { beginAtZero: true, grace: '18%', title: { display: true, text: '斤/天' } } },
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
 tooltip: { callbacks: { footer: function (items) {
