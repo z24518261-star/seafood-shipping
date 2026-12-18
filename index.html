@@ -96,14 +96,69 @@
   .up{color:#137333;font-weight:700}.down{color:var(--danger);font-weight:700}
   .edit-banner{background:#e8f0fe;color:#174ea6;padding:10px 12px;border-radius:8px;font-size:13px;font-weight:700;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
   #errorBanner button{margin-top:8px;width:100%;padding:11px;border:none;border-radius:8px;background:var(--danger);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+
+.modal-overlay{position:fixed;inset:0;background:rgba(32,33,36,.55);z-index:1100;display:flex;align-items:center;justify-content:center;padding:18px}
+.modal-card{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:420px;box-shadow:0 12px 36px rgba(0,0,0,.28)}
+.modal-title{font-size:19px;font-weight:800;margin-bottom:8px;text-align:center}
+.modal-desc{font-size:14px;color:var(--muted);line-height:1.5;text-align:center;margin-bottom:14px}
+.modal-summary{background:#f8f9fa;border:1px solid var(--border);border-radius:10px;padding:12px 14px;font-size:15px;line-height:1.65;white-space:pre-line;word-break:break-word}
+.modal-note{font-size:13px;color:var(--danger);font-weight:700;text-align:center;margin-top:10px}
+.modal-actions{display:flex;gap:10px;margin-top:16px}
+.modal-btn{flex:1;padding:15px 10px;border-radius:11px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:16px;font-weight:800;cursor:pointer}
+.modal-btn.confirm{background:var(--primary);border-color:var(--primary);color:#fff}
+.modal-btn.danger{background:var(--danger);border-color:var(--danger);color:#fff}
+.modal-btn:disabled{opacity:.55;cursor:wait}
+.pin-input{width:100%;padding:15px;border:2px solid var(--border);border-radius:11px;font-size:30px;font-weight:800;letter-spacing:10px;text-align:center;outline:none}
+.pin-input:focus{border-color:var(--primary)}
+.modal-error{min-height:22px;margin-top:9px;color:var(--danger);font-size:14px;font-weight:700;text-align:center;line-height:1.45}
+.text-modal-content{width:100%;height:220px;padding:11px;border:1px solid var(--border);border-radius:10px;font-size:13px;line-height:1.5;resize:vertical}
+.toast{position:fixed;left:12px;right:12px;bottom:96px;z-index:1200;max-width:560px;margin:0 auto;padding:14px 16px;border-radius:11px;background:#137333;color:#fff;font-size:15px;font-weight:700;line-height:1.5;text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.25);pointer-events:none}
+.toast.warn{background:#b06000}
+.toast.error{background:var(--danger)}
+.toast.info{background:#3c4043}
 </style>
 </head>
 <body>
 <div id="loadingOverlay">資料載入中，請稍候…</div>
 <div id="errorBanner" class="hidden"><div id="errorText"></div><button onclick="retryLast()">🔄 重試</button></div>
+<div id="pinModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pinModalTitle" onclick="if(event.target===this)closePinModal()">
+<div class="modal-card">
+<div class="modal-title" id="pinModalTitle">🔒 管理員 PIN</div>
+<div class="modal-desc">輸入 PIN 解鎖核對、刪除與編輯功能。</div>
+<input id="pinInput" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="••••" aria-label="管理員 PIN" onkeydown="pinInputKey(event)">
+<div id="pinError" class="modal-error" aria-live="polite"></div>
+<div class="modal-actions">
+<button class="modal-btn" onclick="closePinModal()">取消</button>
+<button class="modal-btn confirm" id="pinConfirmBtn" onclick="submitPinModal()">確認解鎖</button>
+</div>
+</div>
+</div>
+<div id="deleteModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle" onclick="if(event.target===this)closeDeleteModal()">
+<div class="modal-card">
+<div class="modal-title" id="deleteModalTitle">🗑 確定刪除這筆？</div>
+<div id="deleteSummary" class="modal-summary"></div>
+<div class="modal-note">刪除後無法復原，請確認不是別人的紀錄。</div>
+<div class="modal-actions">
+<button class="modal-btn" onclick="closeDeleteModal()">取消</button>
+<button class="modal-btn danger" id="deleteConfirmBtn" onclick="confirmDeleteOne()">確定刪除</button>
+</div>
+</div>
+</div>
+<div id="textModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="textModalTitle" onclick="if(event.target===this)closeTextModal()">
+<div class="modal-card">
+<div class="modal-title" id="textModalTitle">手動複製</div>
+<div class="modal-desc">瀏覽器無法自動複製，請長按下方文字全選複製。</div>
+<textarea id="textModalContent" class="text-modal-content" readonly></textarea>
+<div class="modal-actions">
+<button class="modal-btn confirm" onclick="closeTextModal()">關閉</button>
+</div>
+</div>
+</div>
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.2.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.2.1</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -345,30 +400,137 @@ if (!btn) return;
 btn.innerText = isAdmin() ? '🔓 管理中（點按鎖定）' : '🔒 管理';
 btn.classList.toggle('unlocked', isAdmin());
 }
+
+var toastTimer = null;
+function showToast(msg, type) {
+var el = document.getElementById('toast');
+if (!el) return;
+el.innerText = msg;
+el.className = 'toast ' + (type || 'success');
+el.classList.remove('hidden');
+if (toastTimer) clearTimeout(toastTimer);
+toastTimer = setTimeout(function () { el.classList.add('hidden');}, type === 'error'? 4800: 3400);
+}
+function openPinModal() {
+var modal = document.getElementById('pinModal');
+var input = document.getElementById('pinInput');
+var error = document.getElementById('pinError');
+var btn = document.getElementById('pinConfirmBtn');
+input.value = '';
+error.innerText = '';
+btn.disabled = false;
+btn.innerText = '確認解鎖';
+modal.classList.remove('hidden');
+setTimeout(function () { input.focus();}, 60);
+}
+function closePinModal() {
+document.getElementById('pinModal').classList.add('hidden');
+document.getElementById('pinInput').value = '';
+document.getElementById('pinError').innerText = '';
+}
+function pinInputKey(event) {
+if (event.key === 'Enter') { event.preventDefault(); submitPinModal();}
+else if (event.key === 'Escape') closePinModal();
+}
+function submitPinModal() {
+var input = document.getElementById('pinInput');
+var error = document.getElementById('pinError');
+var btn = document.getElementById('pinConfirmBtn');
+var pin = String(input.value || '').trim();
+if (!pin) {
+error.innerText = '請輸入管理員 PIN。';
+input.focus();
+return;
+}
+btn.disabled = true;
+btn.innerText = '驗證中…';
+error.innerText = '';
+api('verifyPin', { pin: pin}).then(function () {
+appState.adminPin = pin;
+try { sessionStorage.setItem('shipping_admin_pin', pin);} catch (e) {}
+updateAdminBtn();
+renderSummaryUI();
+closePinModal();
+showToast('✅ 管理模式已解鎖，可核對、刪除、編輯。', 'success');
+}).catch(function (err) {
+error.innerText = '❌ ' + err.message + '，請重新輸入。';
+input.select();
+input.focus();
+}).then(function () {
+btn.disabled = false;
+btn.innerText = '確認解鎖';
+});
+}
+var pendingDelete = null;
+function openDeleteModal(type, id) {
+var rows = type === 'ship'? appState.shippingRows: appState.prawnRows;
+var record = null;
+rows.forEach(function (r) { if (r.id === id) record = r;});
+if (!record) {
+showToast('找不到這筆紀錄，請重新整理。', 'error');
+return;
+}
+pendingDelete = { type: type, id: id};
+var lines;
+if (type === 'ship') {
+lines = [
+'\u3010' + (record.batch || '未標批次') + '\u3011' + channelDisplay(record),
+record.totalCount + ' 件 / ' + money(record.totalAmt),
+'經手：' + (record.handler || '-') + '｜付款：' + (record.payer || '-')
+];
+if (record.note) lines.push('備註：' + record.note);
+} else {
+lines = [
+'泰國蝦（公蝦 ' + record.maleWeight + ' 斤 / 綜合 ' + record.mixWeight + ' 斤）',
+money(record.totalAmt),
+'填單：' + (record.handler || '-') + '｜付款/對象：' + (record.payer || '-')
+];
+if (record.note) lines.push('備註：' + record.note);
+}
+document.getElementById('deleteSummary').innerText = lines.join('\n');
+document.getElementById('deleteModal').classList.remove('hidden');
+}
+function closeDeleteModal() {
+pendingDelete = null;
+document.getElementById('deleteModal').classList.add('hidden');
+}
+function confirmDeleteOne() {
+if (!pendingDelete) { closeDeleteModal(); return;}
+var target = pendingDelete;
+closeDeleteModal();
+performDelete(target.type, target.id);
+}
+function showTextModal(title, text) {
+document.getElementById('textModalTitle').innerText = title;
+var content = document.getElementById('textModalContent');
+content.value = text;
+document.getElementById('textModal').classList.remove('hidden');
+setTimeout(function () { content.focus(); content.select();}, 60);
+}
+function closeTextModal() {
+document.getElementById('textModal').classList.add('hidden');
+}
+function copyTextWithFallback(text, successMsg, modalTitle) {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(function () {
+showToast(successMsg, 'success');
+}).catch(function () {
+showTextModal(modalTitle, text);
+});
+} else {
+showTextModal(modalTitle, text);
+}
+}
 function toggleAdmin() {
 if (isAdmin()) {
 appState.adminPin = '';
-try { sessionStorage.removeItem('shipping_admin_pin'); } catch (e) {}
+try { sessionStorage.removeItem('shipping_admin_pin');} catch (e) {}
 updateAdminBtn();
 renderSummaryUI();
-alert('已鎖定管理模式，核對/刪除/編輯按鈕已隱藏。');
+showToast('已鎖定管理模式，核對、刪除、編輯按鈕已隱藏。', 'info');
 return;
 }
-var pin = prompt('請輸入管理員 PIN（核對/刪除/編輯用）：');
-if (pin == null || String(pin).trim() === '') return;
-pin = String(pin).trim();
-showLoading(true, '驗證管理員 PIN…');
-api('verifyPin', { pin: pin }).then(function () {
-appState.adminPin = pin;
-try { sessionStorage.setItem('shipping_admin_pin', pin); } catch (e) {}
-updateAdminBtn();
-renderSummaryUI();
-showLoading(false);
-alert('✅ 管理模式已解鎖，可核對/刪除/編輯。');
-}).catch(function (err) {
-showLoading(false);
-alert('❌ ' + err.message);
-});
+openPinModal();
 }
 // 背景同步期間鎖住 LINE 分享/複製，避免分享到快取舊戰報；失敗保持鎖定
 function setShareLock(locked) {
@@ -625,10 +787,10 @@ document.getElementById('shipEditBanner').classList.add('hidden');
 document.getElementById('shipSubmitBtn').innerText = '送出出貨單';
 }
 function editShip(id) {
-if (!isAdmin()) { alert('請先解鎖管理模式才能編輯。'); return; }
+if (!isAdmin()) { showToast('請先解鎖管理模式才能編輯。', 'warn'); return; }
 var s = null;
 appState.shippingRows.forEach(function (r) { if (r.id === id) s = r; });
-if (!s) { alert('找不到這筆紀錄，請重新整理。'); return; }
+if (!s) { showToast('找不到這筆紀錄，請重新整理。', 'error'); return; }
 appState.editingShipId = id;
 appState.shipForm.batch = s.batch || '';
 appState.shipForm.method = s.method;
@@ -677,11 +839,11 @@ window.scrollTo(0, 0);
 }
 
 function submitShipping() {
-if (!appState.shipForm.batch) { alert('請點選「出貨批次」（第1批/第2批/第3批/追加）！'); return; }
-if (!appState.shipForm.handler) { alert('請點選「經手人 / 填表人」！'); return; }
-if (!appState.shipForm.payer) { alert('請點選「付款人」（誰付錢給貨運行）！'); return; }
+if (!appState.shipForm.batch) { showToast('請點選「出貨批次」（第1批/第2批/第3批/追加）！', 'warn'); return; }
+if (!appState.shipForm.handler) { showToast('請點選「經手人 / 填表人」！', 'warn'); return; }
+if (!appState.shipForm.payer) { showToast('請點選「付款人」（誰付錢給貨運行）！', 'warn'); return; }
 if (Number(document.getElementById('shipPreviewCount').innerText || 0) <= 0) {
-alert('件數不可為 0，請先輸入出貨件數！'); return;
+showToast('件數不可為 0，請先輸入出貨件數！', 'warn'); return;
 }
 var payload = {
 date: document.getElementById('globalDate').value,
@@ -713,7 +875,7 @@ cancelEditShip();
 resetBatchPayerShip(); // 批次/付款人回到未選，防下一筆沿用；經手人保留
 applySummary(res, true);
 showLoading(false);
-alert(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 已儲存至雲端！可至「對帳/LINE」查看明細或分享。');
+showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 已儲存至雲端！可至「對帳/LINE」查看明細或分享。', 'success');
 }).catch(function (err) {
 showLoading(false);
 showError('儲存失敗（尚未存入）：' + err.message, submitShipping);
@@ -745,10 +907,10 @@ document.getElementById('prawnEditBanner').classList.add('hidden');
 document.getElementById('prawnSubmitBtn').innerText = '送出泰國蝦';
 }
 function editPrawn(id) {
-if (!isAdmin()) { alert('請先解鎖管理模式才能編輯。'); return; }
+if (!isAdmin()) { showToast('請先解鎖管理模式才能編輯。', 'warn'); return; }
 var p = null;
 appState.prawnRows.forEach(function (r) { if (r.id === id) p = r; });
-if (!p) { alert('找不到這筆紀錄，請重新整理。'); return; }
+if (!p) { showToast('找不到這筆紀錄，請重新整理。', 'error'); return; }
 appState.editingPrawnId = id;
 appState.prawnForm.handler = p.handler;
 var inList = appState.config && appState.config.payerList.indexOf(p.payer) >= 0;
@@ -774,13 +936,13 @@ window.scrollTo(0, 0);
 }
 
 function submitPrawn() {
-if (!appState.prawnForm.handler) { alert('請點選「填單人」！'); return; }
+if (!appState.prawnForm.handler) { showToast('請點選「填單人」！', 'warn'); return; }
 var customPayer = document.getElementById('prawnCustomPayer').value.trim();
-if (!customPayer && !appState.prawnForm.payer) { alert('請點選「付款人 / 收付款對象」！'); return; }
+if (!customPayer && !appState.prawnForm.payer) { showToast('請點選「付款人 / 收付款對象」！', 'warn'); return; }
 var mw = Number(document.getElementById('maleWeight').value || 0);
 var xw = Number(document.getElementById('mixWeight').value || 0);
 var oth = prawnOtherSigned();
-if (mw === 0 && xw === 0 && oth === 0) { alert('請至少輸入一項重量或金額！'); return; }
+if (mw === 0 && xw === 0 && oth === 0) { showToast('請至少輸入一項重量或金額！', 'warn'); return; }
 var payload = {
 date: document.getElementById('globalDate').value,
 holiday: document.getElementById('prawnHoliday').value,
@@ -805,7 +967,7 @@ appState.prawnForm.payer = ''; // 付款人回到未選，防下一筆沿用；�
 setPrawnSign(1, document.querySelectorAll('#prawnSignToggle .pill')[0]);
 applySummary(res, true);
 showLoading(false);
-alert(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 泰國蝦紀錄已儲存至雲端！');
+showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 泰國蝦紀錄已儲存至雲端！', 'success');
 }).catch(function (err) {
 showLoading(false);
 showError('儲存失敗（尚未存入）：' + err.message, submitPrawn);
@@ -828,7 +990,7 @@ return ' <span class="status-tag' + (done ? ' done' : '') + '">' + esc(r.status 
 }
 
 function toggleStatus(type, id) {
-if (!isAdmin()) { alert('請先解鎖管理模式才能核對。'); return; }
+if (!isAdmin()) { showToast('請先解鎖管理模式才能核對。', 'warn'); return; }
 setShareLock(true);
 showLoading(true, '更新核對狀態…');
 api('toggle', { type: type, id: id, pin: appState.adminPin }).then(function (res) {
@@ -839,15 +1001,18 @@ showError('更新失敗：' + err.message, function () { toggleStatus(type, id);
 });
 }
 function deleteOne(type, id) {
-if (!isAdmin()) { alert('請先解鎖管理模式才能刪除。'); return; }
-if (!confirm('確定要刪除這筆紀錄嗎？刪除後無法復原。')) return;
+if (!isAdmin()) { showToast('請先解鎖管理模式才能刪除。', 'warn'); return;}
+openDeleteModal(type, id);
+}
+function performDelete(type, id) {
 setShareLock(true);
 showLoading(true, '刪除紀錄…');
-api('delete', { type: type, id: id, pin: appState.adminPin }).then(function (res) {
+api('delete', { type: type, id: id, pin: appState.adminPin}).then(function (res) {
 hideError(); applySummary(res, true); showLoading(false);
+showToast('✅ 已刪除這筆紀錄。', 'success');
 }).catch(function (err) {
 showLoading(false);
-showError('刪除失敗：' + err.message, function () { deleteOne(type, id); });
+showError('刪除失敗：' + err.message, function () { performDelete(type, id);});
 });
 }
 
@@ -1015,15 +1180,12 @@ document.getElementById('lineShareBtn').href = 'https://line.me/R/share?text=' +
 }
 
 function copyShareText() {
-if (appState.shareLocked) { alert('⏳ 雲端同步最新資料中，請等同步完成再複製，避免分享到舊戰報。'); return;}
-var text = document.getElementById('linePreviewMsg').innerText;
-if (navigator.clipboard) {
-navigator.clipboard.writeText(text).then(function () {
-alert('✅ 已複製戰報文字！可以直接到 LINE 群組貼上。');
-});
-} else {
-alert('請長按上方預覽文字手動複製。');
+if (appState.shareLocked) {
+showToast('⏳ 雲端同步最新資料中，請等同步完成再複製，避免分享到舊戰報。', 'warn');
+return;
 }
+var text = document.getElementById('linePreviewMsg').innerText;
+copyTextWithFallback(text, '✅ 已複製戰報文字！可以直接到 LINE 群組貼上。', '手動複製戰報');
 }
 
 // ---------- 趨勢 ----------
@@ -1264,20 +1426,14 @@ return barRowHtml(x.label, x.count + ' 件（' + x.pct + '%）', x.pct, '');
 
 function copyTrendCsv() {
 var res = appState.trendData;
-if (!res) { alert('趨勢資料尚未載入，請先等載入完成。'); return; }
+if (!res) { showToast('趨勢資料尚未載入，請先等載入完成。', 'warn'); return;}
 var lines = ['日期,星期,檔期,總件數,黑貓金額,公蝦斤,綜合斤'];
 res.daily.forEach(function (d) {
 lines.push([d.date, d.weekday, d.holiday || '', d.totalCount,
 d.blackCatAmt, d.maleWeight, d.mixWeight].join(','));
 });
-var text = lines.join('\n');
-if (navigator.clipboard) {
-navigator.clipboard.writeText(text).then(function () {
-alert('✅ 已複製分析報表（CSV），可以直接貼給 AI 預估叫貨量。');
-});
-} else {
-alert('請長按選取複製：\n' + text);
-}
+copyTextWithFallback(lines.join('\n'),
+'✅ 已複製分析報表（CSV），可以直接貼給 AI 預估叫貨量。', '手動複製分析報表');
 }
 </script>
 </body>
