@@ -138,6 +138,10 @@
 .trend-stale-notice{background:#fef7e0;color:#7a4a00;border:1px solid #f9ab00;border-radius:10px;padding:12px;font-size:15px;font-weight:800;line-height:1.5}
 #tab-trend .card.trend-stale{filter:grayscale(1);opacity:.45;pointer-events:none}
 .extra-parse-warn{background:#fce8e6;color:#a50e0e;border:1px solid #f2b8b5;border-radius:8px;padding:10px 12px;margin-top:10px;font-size:14px;font-weight:700;line-height:1.5}
+.unchecked-bar{background:#fef7e0;color:#7a4a00;border:1px solid #f9ab00;border-radius:10px;padding:11px 12px;margin-bottom:12px;font-size:14px;font-weight:700;line-height:1.9}
+.unchecked-bar.done{background:#e6f4ea;color:#137333;border-color:#81c995}
+.unchecked-date-btn{background:#fff;border:1px solid #f9ab00;color:#7a4a00;border-radius:8px;padding:4px 10px;margin:2px 2px;font-size:14px;font-weight:800;cursor:pointer}
+.unchecked-date-btn.current{background:#f9ab00;color:#3e2723}
 </style>
 </head>
 <body>
@@ -190,7 +194,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.4.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.4.1</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -314,6 +318,7 @@
 
 <!-- 分頁 3：今日對帳 & 一鍵分享 LINE -->
 <div id="tab-summary" class="container hidden">
+  <div id="uncheckedDatesBar" class="unchecked-bar hidden"></div>
   <div class="card">
     <div class="card-title"><span>📲 分享今日戰報到 LINE 群組</span><button class="btn-small" onclick="refreshData()">🔄 重新整理</button></div>
     <a id="lineShareBtn" href="#" target="_blank" class="line-btn locked">⏳ 雲端同步最新資料中...</a>
@@ -395,7 +400,7 @@ prawnForm: { handler: '', payer: ''},
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
 prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
 currentTab: 'ship', lastSummaryLoadedAt: 0, lastTrendLoadedAt: 0, trendStale: false,
-adminIdleTimer: null, editExtraPreserved: null
+adminIdleTimer: null, editExtraPreserved: null, uncheckedDates: null
 };
 
 window.onload = function () {
@@ -727,6 +732,7 @@ appState.shippingRows = res.shippingRows;
 appState.prawnRows = res.prawnRows;
 appState.batchSubtotals = res.batchSubtotals || null;
 appState.paymentSubtotals = res.paymentSubtotals || null;
+appState.uncheckedDates = res.uncheckedDates || null; // null=舊快取/舊後端無此欄，提示條先隱藏等同步
 document.getElementById('globalDate').value = res.dateStr;
 document.getElementById('weekdayBadge').innerText = res.weekdayStr;
 updateNonTodayBanner(res.dateStr);
@@ -1011,6 +1017,26 @@ parts.push(f.payer ? '付款 ' + f.payer : '未選付款人');
 el.innerText = parts.join('｜');
 }
 
+function resetHolidaySelect(id) {
+var sel = document.getElementById(id);
+if (!sel) return;
+sel.value = '平常日';
+if (sel.value !== '平常日' && sel.options.length) sel.selectedIndex = 0;
+}
+// 僅「編輯儲存成功後」重置配送方式/來源/檔期回預設，避免管理者改完露營/團購單
+// 順手補打下一筆黑貓單時沿用；一般新增連續填單不重置（維持現狀省操作）。
+function resetShipDefaultsAfterEdit() {
+appState.shipForm.method = '黑貓宅配';
+appState.shipForm.channel = '官網/蝦皮';
+document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
+b.classList.toggle('selected', i === 0);
+});
+setPillSelected('channelPills', '官網/蝦皮');
+document.getElementById('blackCatBox').classList.remove('hidden');
+document.getElementById('otherMethodBox').classList.add('hidden');
+updateOtherAmtLabel('黑貓宅配');
+resetHolidaySelect('shipHoliday');
+}
 function resetBatchPayerShip() {
 appState.shipForm.batch = '';
 appState.shipForm.payer = '';
@@ -1180,6 +1206,7 @@ document.getElementById('otherAmt').value = '';
 document.getElementById('shipNote').value = '';
 cancelEditShip();
 resetBatchPayerShip(); // 批次/付款人回到未選，防下一筆沿用；經手人保留
+if (editing) resetShipDefaultsAfterEdit(); // 編輯存完方式/來源/檔期回預設；新增不重置
 applySummary(res, true);
 showLoading(false);
 showSummaryShortcut('ship');
@@ -1328,6 +1355,7 @@ document.getElementById(id).value = '';
 });
 cancelEditPrawn();
 appState.prawnForm.payer = ''; // 付款人回到未選，防下一筆沿用；填單人保留
+if (editing) resetHolidaySelect('prawnHoliday'); // 編輯存完檔期回平常日；新增不重置
 setPrawnSign(1, document.querySelectorAll('#prawnSignToggle .pill')[0]);
 applySummary(res, true);
 showLoading(false);
@@ -1477,9 +1505,36 @@ if (ch === '其他') return s.method + '(其他)';
 return s.method;
 }
 
+// 近 30 天未核對日期清單（後端 summary 帶回，新到舊）；點日期跳該日對帳
+function renderUncheckedDates() {
+var bar = document.getElementById('uncheckedDatesBar');
+if (!bar) return;
+var list = appState.uncheckedDates;
+if (!list) { bar.classList.add('hidden'); return; }
+bar.classList.remove('hidden');
+if (!list.length) {
+bar.classList.add('done');
+bar.innerText = '✅ 近30天全部核對完成';
+return;
+}
+bar.classList.remove('done');
+bar.innerHTML = '⚠️ 未核對日期（點日期跳去對帳）：' + list.map(function (d) {
+var total = Number(d.shipCount || 0) + Number(d.prawnCount || 0);
+var md = d.date.slice(5).replace('-', '/');
+var cur = d.date === appState.dateStr ? ' current' : '';
+return '<button class="unchecked-date-btn' + cur + '" title="出貨' + Number(d.shipCount || 0) + '筆、泰國蝦' + Number(d.prawnCount || 0) + '筆" onclick="jumpToUncheckedDate(\'' + esc(d.date) + '\')">' + md + '(' + total + '筆)</button>';
+}).join('');
+}
+function jumpToUncheckedDate(dateStr) {
+document.getElementById('globalDate').value = dateStr;
+updateNonTodayBanner(dateStr);
+loadData(dateStr);
+}
+
 function renderSummaryUI() {
 var ships = appState.shippingRows;
 var prawns = appState.prawnRows;
+renderUncheckedDates();
 renderToggleAllBtn();
 
 // 依批次小計（後端 batchSubtotals；舊快取無此欄位時前端自行加總）
@@ -1594,7 +1649,8 @@ if (prawnOtherAmt !== 0) msg += '🧾 折讓／手收／特殊加減（不含大
 } else {
 msg += '🦐 泰國蝦：今日無紀錄\n';
 }
-// 付款人小計（運費/蝦款分開；非公司零用金標代墊）
+// 付款人小計（運費/蝦款分開；只有員工名單內的人才標「代墊」，
+// 外部客戶/盤商手打名稱只印名字，避免「王老闆代墊」的語意烏龍）
 function payerLine(rows, title) {
 var m = {};
 rows.forEach(function (r) {
@@ -1604,8 +1660,10 @@ m[payer] = (m[payer] || 0) + r.totalAmt;
 var keys = Object.keys(m).filter(function (k) { return m[k]!== 0;});
 if (!keys.length) return '';
 keys.sort(function (a, b) { return m[b] - m[a];});
+var staff = (appState.config && appState.config.staffList) || [];
 return title + keys.map(function (k) {
-return k + (k === '公司零用金'? '': '代墊') + ' ' + money(m[k]);
+var isStaff = k !== '公司零用金' && staff.indexOf(k) >= 0;
+return k + (isStaff ? '代墊' : '') + ' ' + money(m[k]);
 }).join('｜') + '\n';
 }
 var shipPay = payerLine(ships, '💵 運費付款明細：');
