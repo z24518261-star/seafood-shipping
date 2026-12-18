@@ -152,6 +152,32 @@
   .dyn-row .btn-del{min-width:44px;min-height:44px;font-size:18px;padding:10px 12px;flex:0 0 auto}
   .quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
   .big-count{font-size:28px;font-weight:800;text-align:center;padding:6px}
+
+/* v2.3.0 趨勢視覺升級：iOS 分段膠囊 / KPI Hero / 比例條 / 排行 / 讀數條 */
+.seg-control{display:flex;background:#e9ebef;border-radius:12px;padding:3px;gap:2px}
+.seg-btn{flex:1;border:none;background:transparent;padding:9px 2px;border-radius:10px;font-size:14px;font-weight:700;color:var(--muted);cursor:pointer;white-space:nowrap}
+.seg-btn.selected{background:#fff;color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.card-sub{font-size:11px;color:#9aa0a6;font-weight:500;margin:-4px 0 8px;line-height:1.5}
+#tab-trend .card{border-radius:16px;box-shadow:0 1px 4px rgba(0,0,0,.06)}
+#tab-trend .card-title{font-size:15px;color:var(--text)}
+.hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hero-card{border-left:4px solid #2563EB;background:#f8fafc;border-radius:12px;padding:12px;text-align:left}
+.hero-card.amber{border-left-color:#F59E0B}.hero-card.teal{border-left-color:#0D9488}.hero-card.violet{border-left-color:#6366F1}
+.hero-num{font-size:23px;font-weight:800;line-height:1.2;word-break:break-word}
+.hero-label{font-size:13px;font-weight:700;color:var(--muted);margin:2px 0 4px}
+.delta{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:800}
+.delta.up{background:#dcfce7;color:#15803d}.delta.down{background:#fee2e2;color:#b91c1c}.delta.flat{background:#e2e8f0;color:#64748b}
+.prop-bar{display:flex;height:18px;border-radius:9px;overflow:hidden;background:#E2E8F0;margin:4px 0 10px}
+.prop-seg{height:100%;min-width:2px}
+.prop-legend{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13px}
+.prop-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.rank-row{display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:8px;margin-bottom:9px;font-size:13px}
+.rank-track{background:#E2E8F0;border-radius:7px;height:14px;overflow:hidden}
+.rank-fill{height:100%;background:#2563EB;border-radius:7px}
+.rank-val{text-align:right;font-weight:700;white-space:nowrap}
+.readout-bar{background:#f1f5f9;border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;color:#334155;margin-bottom:8px;min-height:36px;display:flex;align-items:center}
+.badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap}
+.badge.unpaid{background:#fee2e2;color:#b91c1c}.badge.shortage{background:#fef3c7;color:#b45309}.badge.ok{background:#e7f4ec;color:#5b8a72}
 </style>
 </head>
 <body>
@@ -204,7 +230,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.2.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.3.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -444,31 +470,31 @@
         </div>
         <button class="query-btn" onclick="applyCustomTrend()">查詢這個區間</button>
       </div>
-      <div class="pill-group" id="trendTopicPills">
-        <button class="pill selected" onclick="selectTrendTopic('all',this)">全部</button>
-        <button class="pill" onclick="selectTrendTopic('ship',this)">🚚 只看出貨</button>
-        <button class="pill" onclick="selectTrendTopic('prawn',this)">🦐 只看進貨</button>
+      <div class="seg-control" id="trendViewSeg">
+        <button class="seg-btn selected" onclick="selectTrendView('overview',this)">✨ 營運總覽</button>
+        <button class="seg-btn" onclick="selectTrendView('ship',this)">🚚 出貨分析</button>
+        <button class="seg-btn" onclick="selectTrendView('prawn',this)">🦐 進貨叫貨</button>
       </div>
       <div id="trendRange" class="range-label"></div>
       <div id="trendStaleNotice" class="trend-stale-notice hidden">⚠️ 請選擇區間後按「查詢這個區間」；下方灰色圖表仍為上一區間，尚未更新。</div>
     </div>
   </div>
-  <div class="card" data-topic="all"><div class="card-title">區間合計（日均只除實際有紀錄天數）</div><div id="trendTotals" class="trend-summary">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title"><span id="shipChartTitle">每日出貨件數（柱）＋總運費（線）</span><span id="shipAggToggle" class="agg-toggle"><button class="pill selected" onclick="selectShipAgg('day',this)">按日看</button><button class="pill" onclick="selectShipAgg('week',this)">按週彙總看</button></span></div>
+  <div class="card" data-view="overview"><div class="card-title">營運總覽</div><div class="card-sub">日均只除實際有紀錄天數；膠囊為 vs 前一期</div><div id="trendTotals" class="hero-grid">載入中…</div></div>
+  <div class="card" data-view="overview ship"><div class="card-title"><span id="shipChartTitle">出貨與運費</span><span id="shipAggToggle" class="agg-toggle"><button class="pill selected" onclick="selectShipAgg('day',this)">按日看</button><button class="pill" onclick="selectShipAgg('week',this)">按週彙總看</button></span></div>
   <div class="pill-group" id="freightModePills" style="margin-bottom:8px">
     <button class="pill selected" onclick="selectFreightMode('total',this)">總運費（黑貓+全家+大榮）</button>
     <button class="pill" onclick="selectFreightMode('blackcat',this)">僅黑貓運費</button>
-  </div><div class="chart-box"><canvas id="chartShip"></canvas></div><div id="trendDaily">載入中…</div></div>
-  <div class="card" data-topic="prawn"><div class="card-title">每日泰國蝦斤數（堆疊，★=節日檔期）</div><div class="legend-note"><span><i style="background:#0f9d58"></i>綜合蝦</span><span><i style="background:#e37400"></i>公蝦</span><span><i style="background:#b7dfc2"></i>週一/三常態休（淡色，X 軸標「休」）</span></div><div class="chart-box"><canvas id="chartPrawn"></canvas></div><div id="trendPrawnDaily"></div></div>
-  <div class="card" data-topic="prawn"><div class="card-title">每日進貨總成本（堆疊：泰國蝦＋鮮蚵＋冰鮮魚）</div><div class="legend-note"><span><i style="background:#e37400"></i>泰國蝦</span><span><i style="background:#12a5af"></i>鮮蚵</span><span><i style="background:#1a73e8"></i>冰鮮魚</span></div><div class="chart-box"><canvas id="chartPurchase"></canvas></div><div id="trendPurchaseDaily"></div></div>
-  <div class="card" data-topic="prawn"><div class="card-title">星期別備貨模型（平均斤數，柱頂為數字，只除實際有紀錄天數）</div><div class="chart-box small"><canvas id="chartWeekday"></canvas></div><div id="trendWeekday">載入中…</div></div>
-  <div class="card" data-topic="all"><div class="card-title">節日/檔期分類統計</div><div id="trendHoliday">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title">出貨通路占比（件數）</div><div class="chart-box small"><canvas id="chartChannel"></canvas></div><div id="trendChannels">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title">黑貓箱型/費率占比（備保麗龍箱依據）</div><div class="chart-box small"><canvas id="chartTier"></canvas></div><div id="trendTiers">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title">🚛 大榮各廠商排行（區間內）</div><div id="trendDayunRanking">載入中…</div></div>
-  <div class="card" data-topic="ship"><div class="card-title">📦 團購團主總覽（區間內）</div><div id="trendGroupRanking">載入中…</div></div>
-  <div class="card" data-topic="all">
-    <div class="card-title">匯出給 AI 分析</div>
+  </div><div class="card-sub" id="shipChartSub">柱＝出貨件數，線＝總運費（黑貓+全家+大榮）</div><div class="readout-bar" id="shipReadout">👆 點擊圖表任一天可看詳細數據</div><div class="chart-box"><canvas id="chartShip"></canvas></div><div id="trendDaily">載入中…</div></div>
+  <div class="card" data-view="prawn"><div class="card-title">泰國蝦走勢</div><div class="card-sub">堆疊斤數，★=節日檔期，週一/三常態休（淡色，X 軸標「休」）</div><div class="legend-note"><span><i style="background:#0D9488"></i>綜合蝦</span><span><i style="background:#F59E0B"></i>公蝦</span><span><i style="background:#E2E8F0"></i>週一/三休</span></div><div class="readout-bar" id="prawnReadout">👆 點擊圖表任一天可看詳細數據</div><div class="chart-box"><canvas id="chartPrawn"></canvas></div><div id="trendPrawnDaily"></div></div>
+  <div class="card" data-view="prawn"><div class="card-title">進貨總成本</div><div class="card-sub">每日堆疊：泰國蝦＋鮮蚵＋冰鮮魚</div><div class="legend-note"><span><i style="background:#F59E0B"></i>泰國蝦</span><span><i style="background:#0D9488"></i>鮮蚵</span><span><i style="background:#2563EB"></i>冰鮮魚</span></div><div class="chart-box"><canvas id="chartPurchase"></canvas></div><div id="trendPurchaseDaily"></div></div>
+  <div class="card" data-view="prawn"><div class="card-title">星期備貨參考</div><div class="card-sub">平均斤數，柱頂為數字，只除實際有紀錄天數</div><div class="chart-box small"><canvas id="chartWeekday"></canvas></div><div id="trendWeekday">載入中…</div></div>
+  <div class="card" data-view="prawn"><div class="card-title">檔期倍數</div><div class="card-sub">節日/檔期分類統計，較平常日倍數</div><div id="trendHoliday">載入中…</div></div>
+  <div class="card" data-view="overview ship"><div class="card-title">通路結構</div><div class="card-sub">出貨通路占比（件數）</div><div id="trendChannels">載入中…</div></div>
+  <div class="card" data-view="ship"><div class="card-title">黑貓費率排行</div><div class="card-sub">箱型/費率占比，備保麗龍箱依據</div><div id="trendTiers">載入中…</div></div>
+  <div class="card" data-view="ship"><div class="card-title">大榮廠商排行</div><div class="card-sub">區間內件數與運費</div><div id="trendDayunRanking">載入中…</div></div>
+  <div class="card" data-view="ship"><div class="card-title">團主總覽</div><div class="card-sub">未收款/有缺貨自動置頂，區間內</div><div id="trendGroupRanking">載入中…</div></div>
+  <div class="card" data-view="prawn">
+    <div class="card-title">匯出分析</div><div class="card-sub">複製給 AI 預估叫貨量</div>
     <button class="copy-btn" onclick="copyTrendCsv()">📋 複製分析報表（CSV，貼給 AI 預估叫貨量）</button>
     <button class="copy-btn" style="margin-top:8px" onclick="copyAiPack()">🤖 複製 AI 叫貨分析包（含提問指令）</button>
     <div style="font-size:12px;color:var(--muted);margin-top:6px">欄位：日期,星期,檔期,總件數,露營件數,黑貓金額,全家件數,總運費(黑貓+全家+大榮),公蝦斤,綜合斤,泰國蝦總金額,進貨總成本。AI 分析包會附上提問指令，貼到 ChatGPT/Gemini 就能直接問。</div>
@@ -479,7 +505,7 @@
 <script>
 var appState = {
 config: null, dateStr: '', weekdayStr: '', shippingRows: [], prawnRows: [],
-trendDays: 7, trendLoadedFor: '', trendMode: 'thisMonth', trendStart: '', trendEnd: '', trendTopic: 'all', shipAgg: 'day', freightMode: 'total', trendMonthCursor: '',
+trendDays: 7, trendLoadedFor: '', trendMode: 'thisMonth', trendStart: '', trendEnd: '', trendView: 'overview', shipAgg: 'day', freightMode: 'total', trendMonthCursor: '',
 shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {}},
 prawnForm: { handler: '', payer: '', item: '泰國蝦'},
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
@@ -496,6 +522,7 @@ resetAdminIdleTimer();
 document.addEventListener(eventName, resetAdminIdleTimer, { passive: true });
 });
 document.addEventListener('visibilitychange', onVisibilityChange);
+applyTrendView(); // 趨勢預設營運總覽，資料載入前先歸位不閃現全部卡片
 setShareLock(true);
 // 第二次開啟先顯示今天的快取秒開畫面，背景再抓最新資料更新；
 // 快取只供顯示，分享鈕鎖定到背景同步完成，避免分享到過期戰報。
@@ -2131,7 +2158,7 @@ function setTrendStale(stale) {
 appState.trendStale = !!stale;
 var notice = document.getElementById('trendStaleNotice');
 if (notice) notice.classList.toggle('hidden', !stale);
-document.querySelectorAll('#tab-trend [data-topic]').forEach(function (card) {
+document.querySelectorAll('#tab-trend [data-view]').forEach(function (card) {
 card.classList.toggle('trend-stale', !!stale);
 });
 }
@@ -2208,21 +2235,18 @@ appState.trendMonthCursor = start.slice(0, 7);
 updateTrendMonthLabel();
 loadTrend();
 }
-function selectTrendTopic(topic, btn) {
-appState.trendTopic = topic;
-btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected'); });
+// v2.3.0 三視圖：營運總覽（KPI+主圖+通路條）/ 出貨分析 / 進貨叫貨，卡片以 data-view 歸位
+function selectTrendView(view, btn) {
+appState.trendView = view;
+btn.parentElement.querySelectorAll('.seg-btn').forEach(function (b) { b.classList.remove('selected'); });
 btn.classList.add('selected');
-applyTrendTopic();
+applyTrendView();
 }
-function applyTrendTopic() {
-var topic = appState.trendTopic || 'all';
-document.querySelectorAll('#tab-trend [data-topic]').forEach(function (card) {
-var t = card.getAttribute('data-topic');
-card.classList.toggle('hidden', !(topic === 'all' || t === 'all' || t === topic));
-});
-document.querySelectorAll('#trendTotals .kpi-item').forEach(function (item) {
-var t = item.getAttribute('data-topic');
-item.classList.toggle('hidden', !(topic === 'all' || t === topic));
+function applyTrendView() {
+var view = appState.trendView || 'overview';
+document.querySelectorAll('#tab-trend [data-view]').forEach(function (card) {
+var views = (card.getAttribute('data-view') || '').split(' ');
+card.classList.toggle('hidden', views.indexOf(view) < 0);
 });
 }
 function selectShipAgg(agg, btn) {
@@ -2269,11 +2293,11 @@ showError('趨勢載入失敗：' + err.message, function () { loadTrend(backgro
 });
 }
 function pctChange(cur, prev) {
-if (!prev) return cur ? '（前一期無資料）' : '（與前一期相同）';
+if (!prev) return cur ? '<span class="delta flat">前一期無資料</span>' : '<span class="delta flat">— 0%</span>';
 var pct = Math.round(((cur - prev) / prev) * 100);
-if (pct > 0) return '<span class="up">▲ +' + pct + '% vs 前一期</span>';
-if (pct < 0) return '<span class="down">▼ ' + pct + '% vs 前一期</span>';
-return '（與前一期相同）';
+if (pct > 0) return '<span class="delta up">▲ +' + pct + '%</span>';
+if (pct < 0) return '<span class="delta down">▼ ' + pct + '%</span>';
+return '<span class="delta flat">— 0%</span>';
 }
 function destroyChart(key) {
 if (appState.charts[key]) { appState.charts[key].destroy(); delete appState.charts[key]; }
@@ -2285,7 +2309,90 @@ if (!el || typeof Chart === 'undefined') return false;
 appState.charts[key] = new Chart(el.getContext('2d'), config);
 return true;
 }
-var CHART_COLORS = ['#1a73e8', '#0f9d58', '#e37400', '#9334e6', '#d93025', '#f9ab00', '#12a5af', '#5f6368'];
+// v2.3.0 高級商務莫蘭迪色票（深海藍/琥珀金/翡翠青/靛紫/淡灰）
+var PALETTE = { blue: '#2563EB', amber: '#F59E0B', teal: '#0D9488', violet: '#6366F1', grey: '#E2E8F0' };
+var CHART_COLORS = [PALETTE.blue, PALETTE.violet, PALETTE.teal, PALETTE.amber, '#94A3B8', '#38BDF8', '#F472B6', '#A3A380'];
+function channelColor(name, i) {
+if (name.indexOf('露營') >= 0) return PALETTE.teal;
+if (name.indexOf('全家') >= 0) return PALETTE.violet;
+if (name.indexOf('黑貓') >= 0) return PALETTE.blue;
+if (name.indexOf('大榮') >= 0) return PALETTE.amber;
+return CHART_COLORS[i % CHART_COLORS.length];
+}
+// Chart.js 質感共用軸：X 格線關、Y 格線淡到近透明、無外框
+function chartScales(extra) {
+var scales = {
+x: { grid: { display: false }, border: { display: false }, ticks: xTicks() },
+y: { beginAtZero: true, grace: '12%', border: { display: false },
+grid: { color: 'rgba(0,0,0,0.04)' }, ticks: { font: { size: 10 } } }
+};
+if (extra) Object.keys(extra).forEach(function (k) {
+scales[k] = Object.assign({}, scales[k] || {}, extra[k]);
+});
+return scales;
+}
+// 通路比例條（iPhone 儲存空間風）：單條分段 + 2 欄圖例，純 HTML 不靠 Chart.js
+function channelBarHtml(channels) {
+var total = channels.reduce(function (a, c) { return a + c.count; }, 0);
+var segs = channels.map(function (c, i) {
+return '<div class="prop-seg" style="width:' + c.pct + '%;background:' +
+channelColor(c.name, i) + '"></div>';
+}).join('');
+var legend = channels.map(function (c, i) {
+return '<span><i style="background:' + channelColor(c.name, i) + '"></i>' +
+esc(c.name) + ' ' + c.pct + '% (' + c.count + '件)</span>';
+}).join('');
+return '<div style="font-size:13px;color:var(--muted);margin-bottom:4px">共 ' + total + ' 件</div>' +
+'<div class="prop-bar">' + segs + '</div><div class="prop-legend">' + legend + '</div>';
+}
+// 黑貓費率橫向排行：由大到小、進度條以第一名為滿格、右對齊 % 與件數
+function tierRankHtml(tierList) {
+var sorted = tierList.slice().sort(function (a, b) { return b.count - a.count; });
+var max = sorted.length ? sorted[0].count : 0;
+return sorted.map(function (x) {
+var w = max ? Math.round((x.count / max) * 1000) / 10 : 0;
+return '<div class="rank-row"><span>' + esc(x.label) + '</span>' +
+'<div class="rank-track"><div class="rank-fill" style="width:' + w + '%"></div></div>' +
+'<span class="rank-val">' + x.pct + '% (' + x.count + '件)</span></div>';
+}).join('');
+}
+// 團主排序：未收款或有缺貨置頂（未收款筆數多者在前），其餘依團數/金額
+function sortGroupRanking(list) {
+return list.slice().sort(function (a, b) {
+var aBad = (a.unpaid || 0) + (a.shortage || 0), bBad = (b.unpaid || 0) + (b.shortage || 0);
+if ((bBad > 0) !== (aBad > 0)) return bBad > 0 ? 1 : -1;
+if (bBad !== aBad) return bBad - aBad;
+return (b.groups - a.groups) || (b.amt - a.amt);
+});
+}
+function groupStatusHtml(x) {
+var badges = [];
+if (x.unpaid) badges.push('<span class="badge unpaid">未收款 ' + x.unpaid + ' 筆</span>');
+if (x.shortage) badges.push('<span class="badge shortage">有缺貨 ' + x.shortage + ' 筆</span>');
+if (!badges.length) badges.push('<span class="badge ok">✓ 已收款</span>');
+return badges.join(' ');
+}
+// 圖表上方固定讀數條文字（主圖與蝦圖共用格式；週彙總顯示週標籤與日均）
+function trendReadoutText(res, index, agg) {
+if (agg === 'week') {
+var g = weeklyGroups(res.daily)[index];
+if (!g) return '';
+var avgMale = Math.round((g.maleWeight / g.days) * 10) / 10;
+var avgMix = Math.round((g.mixWeight / g.days) * 10) / 10;
+return g.label + '｜出貨 ' + g.totalCount + '件（日均 ' + g.avgCount + '）｜總運費 ' +
+money(g.totalFreight) + '（日均 ' + money(g.avgFreight) + '）｜公蝦 ' + g.maleWeight +
+'斤（日均 ' + avgMale + '）｜綜合 ' + g.mixWeight + '斤（日均 ' + avgMix + '）';
+}
+var d = res.daily[index];
+if (!d) return '';
+return d.date.slice(5).replace('-', '/') + '(' + d.weekday + ')｜出貨 ' + d.totalCount +
+'件｜總運費 ' + money(freightOf(d, 'total')) + '｜公蝦 ' + d.maleWeight +
+'斤｜綜合 ' + d.mixWeight + '斤';
+}
+function updateTrendReadout(elId, index, agg) {
+var el = document.getElementById(elId);
+if (el && appState.trendData) el.innerText = trendReadoutText(appState.trendData, index, agg);
+}
 function dateLabels(daily, markRest) {
 return daily.map(function (d) {
 var star = d.holiday && d.holiday !== '平常日' ? '★' : '';
@@ -2327,12 +2434,14 @@ label: '第' + (groups.length + 1) + '週(' + slice.length + '天) ' +
 slice[0].date.slice(5).replace('-', '/') + '~' +
 slice[slice.length - 1].date.slice(5).replace('-', '/'),
 days: slice.length,
-totalCount: 0, blackCatAmt: 0, totalFreight: 0, avgCount: 0, avgAmt: 0, avgFreight: 0
+totalCount: 0, blackCatAmt: 0, totalFreight: 0, maleWeight: 0, mixWeight: 0, avgCount: 0, avgAmt: 0, avgFreight: 0
 };
 slice.forEach(function (d) {
 g.totalCount += d.totalCount;
 g.blackCatAmt += d.blackCatAmt;
 g.totalFreight += freightOf(d, 'total');
+g.maleWeight = Math.round((g.maleWeight + (d.maleWeight || 0)) * 10) / 10;
+g.mixWeight = Math.round((g.mixWeight + (d.mixWeight || 0)) * 10) / 10;
 });
 g.avgCount = Math.round((g.totalCount / g.days) * 10) / 10;
 g.avgAmt = Math.round(g.blackCatAmt / g.days);
@@ -2358,17 +2467,19 @@ amts = res.daily.map(function (d) { return freightOf(d, freightMode); });
 }
 var avgCount = counts.length
 ? counts.reduce(function (a, c) { return a + c; }, 0) / counts.length : 0;
-document.getElementById('shipChartTitle').innerText = useWeek
-? '每週出貨件數（柱）＋' + freightLabel + '（線）'
-: '每日出貨件數（柱）＋' + freightLabel + '（線）';
+document.getElementById('shipChartTitle').innerText = useWeek ? '每週出貨與運費' : '出貨與運費';
+var shipSub = document.getElementById('shipChartSub');
+if (shipSub) shipSub.innerText = '柱＝出貨件數，線＝' + freightLabel +
+(freightMode === 'blackcat' ? '' : '（黑貓+全家+大榮）') + '，虛線＝平均件數';
 var ok = makeChart('ship', 'chartShip', {
 data: {
 labels: labels,
 datasets: [
 { type: 'bar', label: useWeek ? '每週出貨件數' : '出貨件數', data: counts,
-backgroundColor: '#1a73e8', yAxisID: 'y' },
+backgroundColor: PALETTE.blue, borderRadius: 6, yAxisID: 'y' },
 { type: 'line', label: freightLabel + (freightMode === 'blackcat' ? '' : '（黑貓+全家+大榮）'), data: amts,
-borderColor: '#e37400', backgroundColor: '#e37400', tension: 0.3, yAxisID: 'y1' },
+borderColor: PALETTE.amber, backgroundColor: PALETTE.amber, tension: 0.35,
+pointRadius: 0, pointHoverRadius: 5, borderWidth: 2.5, yAxisID: 'y1' },
 { type: 'line', label: useWeek ? '平均每週件數' : '平均件數',
 data: counts.map(function () { return Math.round(avgCount * 10) / 10; }),
 borderColor: 'rgba(154,160,166,0.55)', borderDash: [6, 4], pointRadius: 0, borderWidth: 1.5, yAxisID: 'y' }
@@ -2378,12 +2489,14 @@ options: {
 responsive: true, maintainAspectRatio: false,
 layout: { padding: { top: 20 } },
 interaction: { mode: 'index', intersect: false },
-scales: {
-x: { ticks: xTicks() },
-y: { beginAtZero: true, grace: '15%', title: { display: true, text: '件' } },
-y1: { beginAtZero: true, grace: '15%', position: 'right', grid: { drawOnChartArea: false },
-title: { display: true, text: '運費 $' } }
+onClick: function (evt, elements) {
+if (elements.length) updateTrendReadout('shipReadout', elements[0].index, useWeek ? 'week' : 'day');
 },
+scales: chartScales({
+y: { grace: '15%', title: { display: true, text: '件' } },
+y1: { beginAtZero: true, grace: '15%', position: 'right', border: { display: false },
+grid: { drawOnChartArea: false }, title: { display: true, text: '運費 $' } }
+}),
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
 tooltip: { callbacks: { footer: function (items) {
@@ -2423,21 +2536,20 @@ var prevFreight = prev.totalFreight != null ? prev.totalFreight
 var freightPieces = (t.blackCatCount || 0) + (t.familyCount || 0) + (t.dayunCount || 0);
 var perShip = freightPieces ? Math.round(totalFreight / freightPieces) : 0;
 document.getElementById('trendTotals').innerHTML =
-'<div class="kpi-item" data-topic="ship"><div class="big-num">' + t.totalCount + ' 件</div><div>總出貨</div>' +
-'<div class="kpi-sub">日均 ' + (Math.round((t.totalCount / recDays) * 10) / 10) + ' 件<br>' +
-pctChange(t.totalCount, prev.totalCount || 0) + '</div></div>' +
-'<div class="kpi-item" data-topic="ship"><div class="big-num">' + money(totalFreight) + '</div><div>總運費（黑貓+全家+大榮）</div>' +
+'<div class="hero-card"><div class="hero-num">' + t.totalCount + ' 件</div><div class="hero-label">總出貨</div>' +
+pctChange(t.totalCount, prev.totalCount || 0) +
+'<div class="kpi-sub">日均 ' + (Math.round((t.totalCount / recDays) * 10) / 10) + ' 件</div></div>' +
+'<div class="hero-card amber"><div class="hero-num">' + money(totalFreight) + '</div><div class="hero-label">總運費</div>' +
+pctChange(totalFreight, prevFreight) +
 '<div class="kpi-sub">黑貓 ' + money(t.blackCatAmt) + '｜全家 ' + money(t.familyAmt || 0) +
-'｜大榮 ' + money(t.dayunAmt || 0) + '<br>平均每件 ' + money(perShip) + '<br>' +
-pctChange(totalFreight, prevFreight) + '</div></div>' +
-'<div class="kpi-item" data-topic="prawn"><div class="big-num">' + t.maleWeight + ' / ' + t.mixWeight + ' 斤</div><div>公蝦 / 綜合蝦</div>' +
+'｜大榮 ' + money(t.dayunAmt || 0) + '<br>平均每件 ' + money(perShip) + '</div></div>' +
+'<div class="hero-card teal"><div class="hero-num">' + t.maleWeight + ' / ' + t.mixWeight + ' 斤</div><div class="hero-label">公蝦 / 綜合蝦</div>' +
+pctChange(t.maleWeight + t.mixWeight, (prev.maleWeight || 0) + (prev.mixWeight || 0)) +
 '<div class="kpi-sub">平均日銷 ' +
-(Math.round(((t.maleWeight + t.mixWeight) / recDays) * 10) / 10) + ' 斤<br>' +
-pctChange(t.maleWeight + t.mixWeight, (prev.maleWeight || 0) + (prev.mixWeight || 0)) + '</div></div>' +
-'<div class="kpi-item" data-topic="prawn"><div class="big-num">' + money(t.purchaseAmt || 0) + '</div><div>進貨總成本</div>' +
-'<div class="kpi-sub">' + pctChange(t.purchaseAmt || 0, prev.purchaseAmt || 0) + '</div></div>' +
-'<div class="kpi-item" data-topic="prawn"><div class="big-num">' + money(t.prawnAmt) + '</div><div>泰國蝦金額</div>' +
-'<div class="kpi-sub">' + pctChange(t.prawnAmt, prev.prawnAmt || 0) + '</div></div>';
+(Math.round(((t.maleWeight + t.mixWeight) / recDays) * 10) / 10) + ' 斤</div></div>' +
+'<div class="hero-card violet"><div class="hero-num">' + money(t.purchaseAmt || 0) + '</div><div class="hero-label">進貨總成本</div>' +
+pctChange(t.purchaseAmt || 0, prev.purchaseAmt || 0) +
+'<div class="kpi-sub">泰國蝦 ' + money(t.prawnAmt) + '</div></div>';
 
 renderShipChart(res);
 
@@ -2450,21 +2562,24 @@ labels: prawnLabels,
 datasets: [
 { label: '綜合蝦', data: res.daily.map(function (d) { return d.mixWeight; }),
 backgroundColor: res.daily.map(function (d) {
-return (d.weekday === '週一' || d.weekday === '週三') ? '#b7dfc2' : '#0f9d58';
-}), stack: 'prawn' },
+return (d.weekday === '週一' || d.weekday === '週三') ? PALETTE.grey : PALETTE.teal;
+}), borderRadius: 6, stack: 'prawn' },
 { label: '公蝦', data: res.daily.map(function (d) { return d.maleWeight; }),
 backgroundColor: res.daily.map(function (d) {
-return (d.weekday === '週一' || d.weekday === '週三') ? '#f5c48a' : '#e37400';
-}), stack: 'prawn' }
+return (d.weekday === '週一' || d.weekday === '週三') ? PALETTE.grey : PALETTE.amber;
+}), borderRadius: 6, stack: 'prawn' }
 ]
 },
 options: {
 responsive: true, maintainAspectRatio: false,
 interaction: { mode: 'index', intersect: false },
-scales: {
-x: { stacked: true, ticks: xTicks() },
-y: { stacked: true, beginAtZero: true, grace: '10%', title: { display: true, text: '斤' } }
+onClick: function (evt, elements) {
+if (elements.length) updateTrendReadout('prawnReadout', elements[0].index, 'day');
 },
+scales: chartScales({
+x: { stacked: true },
+y: { stacked: true, grace: '10%', title: { display: true, text: '斤' } }
+}),
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
 tooltip: { callbacks: { footer: function (items) {
@@ -2485,20 +2600,20 @@ data: {
 labels: prawnLabels,
 datasets: [
 { label: '泰國蝦', data: res.daily.map(function (d) { return d.prawnAmt || 0; }),
-backgroundColor: '#e37400', stack: 'purchase' },
+backgroundColor: PALETTE.amber, borderRadius: 6, stack: 'purchase' },
 { label: '鮮蚵', data: res.daily.map(function (d) { return d.oysterAmt || 0; }),
-backgroundColor: '#12a5af', stack: 'purchase' },
+backgroundColor: PALETTE.teal, borderRadius: 6, stack: 'purchase' },
 { label: '冰鮮魚', data: res.daily.map(function (d) { return d.fishAmt || 0; }),
-backgroundColor: '#1a73e8', stack: 'purchase' }
+backgroundColor: PALETTE.blue, borderRadius: 6, stack: 'purchase' }
 ]
 },
 options: {
 responsive: true, maintainAspectRatio: false,
 interaction: { mode: 'index', intersect: false },
-scales: {
-x: { stacked: true, ticks: xTicks() },
-y: { stacked: true, beginAtZero: true, grace: '10%', title: { display: true, text: '進貨 $' } }
-},
+scales: chartScales({
+x: { stacked: true },
+y: { stacked: true, grace: '10%', title: { display: true, text: '進貨 $' } }
+}),
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
 tooltip: { callbacks: { footer: function (items) {
@@ -2529,14 +2644,14 @@ type: 'bar',
 data: {
 labels: res.weekday.map(function (w) { return w.weekday; }),
 datasets: [
-{ label: '公蝦平均', data: res.weekday.map(function (w) { return w.maleAvg; }), backgroundColor: '#e37400' },
-{ label: '綜合平均', data: res.weekday.map(function (w) { return w.mixAvg; }), backgroundColor: '#0f9d58' }
+{ label: '公蝦平均', data: res.weekday.map(function (w) { return w.maleAvg; }), backgroundColor: PALETTE.amber, borderRadius: 6 },
+{ label: '綜合平均', data: res.weekday.map(function (w) { return w.mixAvg; }), backgroundColor: PALETTE.teal, borderRadius: 6 }
 ]
 },
 options: {
 responsive: true, maintainAspectRatio: false,
 layout: { padding: { top: 24 } },
-scales: { y: { beginAtZero: true, grace: '18%', title: { display: true, text: '斤/天' } } },
+scales: chartScales({ y: { grace: '18%', title: { display: true, text: '斤/天' } } }),
 plugins: {
 legend: { labels: { boxWidth: 12, font: { size: 11 } } },
 tooltip: { callbacks: { footer: function (items) {
@@ -2548,30 +2663,10 @@ return '樣本 ' + w.sampleDays + ' 天（實際有紀錄）';
 plugins: [valueLabelPlugin]
 });
 
-// 雙甜甜圈（通路 + 黑貓費率）：圖例直接含件數＋百分比
-var okChannel = makeChart('channel', 'chartChannel', {
-type: 'doughnut',
-data: {
-labels: res.channels.map(function (c) { return c.name + ' ' + c.count + '件(' + c.pct + '%)'; }),
-datasets: [{ data: res.channels.map(function (c) { return c.count; }),
-backgroundColor: CHART_COLORS }]
-},
-options: { responsive: true, maintainAspectRatio: false,
-plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
-});
+// v2.3.0 通路比例條與費率排行改純 HTML（見下方渲染），不再用甜甜圈
 var tierList = res.tierList || [];
-var okTier = makeChart('tier', 'chartTier', {
-type: 'doughnut',
-data: {
-labels: tierList.map(function (x) { return x.label + ' ' + x.count + '件(' + x.pct + '%)'; }),
-datasets: [{ data: tierList.map(function (x) { return x.count; }),
-backgroundColor: CHART_COLORS }]
-},
-options: { responsive: true, maintainAspectRatio: false,
-plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } } }
-});
 
-// 文字 fallback：Chart.js 成功時甜甜圈下方重複長條隱藏，失敗才顯示
+// 文字 fallback：蝦圖 Chart.js 失敗才顯示長條
 var maxPrawn = 0;
 res.daily.forEach(function (d) {
 var pw = d.maleWeight + d.mixWeight;
@@ -2615,33 +2710,11 @@ document.getElementById('trendHoliday').innerHTML = hHtml;
 }
 
 var channelsEl = document.getElementById('trendChannels');
-if (!res.channels.length) {
-channelsEl.classList.remove('hidden');
-channelsEl.innerHTML = '<div style="color:var(--muted);font-size:13px">此區間尚無出貨紀錄</div>';
-} else if (okChannel) {
-channelsEl.classList.add('hidden'); // 圖例已有件數+百分比，不重複長條
-channelsEl.innerHTML = '';
-} else {
-channelsEl.classList.remove('hidden');
-channelsEl.innerHTML = res.channels.map(function (c) {
-return barRowHtml(c.name, c.count + ' 件（' + c.pct + '%）', c.pct,
-c.name.indexOf('露營') >= 0 ? 'camp' : '');
-}).join('');
-}
-
+channelsEl.innerHTML = res.channels.length ? channelBarHtml(res.channels)
+: '<div style="color:var(--muted);font-size:13px">此區間尚無出貨紀錄</div>';
 var tiersEl = document.getElementById('trendTiers');
-if (!tierList.length) {
-tiersEl.classList.remove('hidden');
-tiersEl.innerHTML = '<div style="color:var(--muted);font-size:13px">此區間尚無黑貓紀錄</div>';
-} else if (okTier) {
-tiersEl.classList.add('hidden');
-tiersEl.innerHTML = '';
-} else {
-tiersEl.classList.remove('hidden');
-tiersEl.innerHTML = tierList.map(function (x) {
-return barRowHtml(x.label, x.count + ' 件（' + x.pct + '%）', x.pct, '');
-}).join('');
-}
+tiersEl.innerHTML = tierList.length ? tierRankHtml(tierList)
+: '<div style="color:var(--muted);font-size:13px">此區間尚無黑貓紀錄</div>';
 var dayunRank = res.dayunRanking || [];
 var dayunEl = document.getElementById('trendDayunRanking');
 if (dayunEl) {
@@ -2656,16 +2729,15 @@ var groupRank = res.groupRanking || [];
 var groupEl = document.getElementById('trendGroupRanking');
 if (groupEl) {
 groupEl.innerHTML = groupRank.length
-? '<table class="trend"><tr><th>團主</th><th>團數</th><th>件數</th><th>金額</th><th>收款</th></tr>' +
-groupRank.map(function (x) {
+? '<table class="trend"><tr><th>團主</th><th>團數</th><th>件數</th><th>金額</th><th>狀態</th></tr>' +
+sortGroupRanking(groupRank).map(function (x) {
 return '<tr><td>' + esc(x.leader) + '</td><td>' + x.groups + ' 團</td><td>' +
-x.count + ' 件</td><td>' + money(x.amt) + '</td><td>' +
-(x.unpaid ? '<span class="unpaid-warn">⚠️ ' + x.unpaid + ' 筆未收款</span>' : '已收款') +
+x.count + ' 件</td><td>' + money(x.amt) + '</td><td>' + groupStatusHtml(x) +
 '</td></tr>';
 }).join('') + '</table>'
 : '<div style="color:var(--muted);font-size:13px">此區間尚無團購紀錄</div>';
 }
-applyTrendTopic();
+applyTrendView();
 }
 
 function trendCsvText() {
