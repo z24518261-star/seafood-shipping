@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>每日出貨與泰國蝦</title>
+<title>每日出貨與進貨成本</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#1a73e8">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,7 +24,7 @@
   .date-bar input[type="date"]::-webkit-calendar-picker-indicator{filter:invert(1)}
   .weekday-badge{background:#fff;color:var(--primary);font-weight:700;padding:2px 8px;border-radius:12px;font-size:13px}
   .tabs{display:flex;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:84px;z-index:90}
-  .tab-btn{flex:1;padding:12px 2px;border:none;background:none;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
+  .tab-btn{flex:1;padding:12px 1px;border:none;background:none;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent}
   .tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);background:#f8fbff}
   .container{padding:12px;max-width:600px;margin:0 auto}
   .card{background:var(--card);border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -142,6 +142,14 @@
 .unchecked-bar.done{background:#e6f4ea;color:#137333;border-color:#81c995}
 .unchecked-date-btn{background:#fff;border:1px solid #f9ab00;color:#7a4a00;border-radius:8px;padding:4px 10px;margin:2px 2px;font-size:14px;font-weight:800;cursor:pointer}
 .unchecked-date-btn.current{background:#f9ab00;color:#3e2723}
+  .dyn-row{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+  .dyn-row input{flex:1;min-width:70px}
+  .dyn-row select{flex:1;min-width:76px}
+  .quick-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .big-count{font-size:28px;font-weight:800;text-align:center;padding:6px}
+  .shortage-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+  .shortage-status{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#fef7e0;color:#7a4a00}
+  .shortage-status.ordered{background:#e8f0fe;color:#1a56db}
 </style>
 </head>
 <body>
@@ -194,7 +202,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 泰國蝦</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v1.4.1</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.0.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -205,8 +213,9 @@
 
 <div class="tabs">
   <button class="tab-btn active" onclick="switchTab('ship', this)">🚚 宅配/出貨</button>
-  <button class="tab-btn" onclick="switchTab('prawn', this)">🦐 泰國蝦</button>
+  <button class="tab-btn" onclick="switchTab('prawn', this)">🦐 進貨成本</button>
   <button class="tab-btn" onclick="switchTab('summary', this)">📊 對帳/LINE</button>
+  <button class="tab-btn" onclick="switchTab('shortage', this)">⚠️ 缺貨</button>
   <button class="tab-btn" onclick="switchTab('trend', this)">📈 趨勢</button>
 </div>
 
@@ -228,6 +237,7 @@
       <div style="font-size:12px;color:var(--muted);margin-bottom:4px">配送方式：</div>
       <div class="pill-group" id="methodPills">
         <button class="pill selected" onclick="selectMethod('黑貓宅配',this)">🐈 黑貓宅配</button>
+        <button class="pill" onclick="selectMethod('全家',this)">🏪 全家</button>
         <button class="pill" onclick="selectMethod('大榮貨運',this)">🚛 大榮貨運</button>
         <button class="pill" onclick="selectMethod('團購',this)">📦 團購</button>
         <button class="pill" onclick="selectMethod('親送',this)">🛵 親送</button>
@@ -245,6 +255,14 @@
 
   <div id="blackCatBox" class="card">
     <div class="card-title"><span>2. 黑貓件數點選</span><button class="btn-small" onclick="resetBlackCat()">歸零</button></div>
+    <div style="margin-bottom:10px">
+      <div style="font-size:12px;color:var(--muted);margin-bottom:4px">溫層（露營來源獨立統計，不重複計溫層）：</div>
+      <div class="pill-group" id="tempZonePills">
+        <button class="pill selected" onclick="selectSingle('tempZone','冷凍',this)">❄️ 冷凍</button>
+        <button class="pill" onclick="selectSingle('tempZone','冷藏',this)">🧊 冷藏</button>
+        <button class="pill" onclick="selectSingle('tempZone','常溫',this)">📦 常溫</button>
+      </div>
+    </div>
     <div id="tierGrid" class="tier-grid"></div>
     <div style="margin-top:12px;border-top:1px dashed var(--border);padding-top:10px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
@@ -254,6 +272,44 @@
       <div id="extraRowsContainer"></div>
       <div id="extraParseWarn" class="extra-parse-warn hidden"></div>
     </div>
+  </div>
+
+  <div id="familyBox" class="card hidden">
+    <div class="card-title">2. 🏪 全家寄件數（均一價 $<span id="familyPriceLabel">120</span>/件）</div>
+    <div class="big-count"><span id="familyCountDisplay">0</span> 件</div>
+    <div class="quick-row" style="justify-content:center">
+      <button class="pill" onclick="stepFamily(-1)">-1</button>
+      <button class="pill" onclick="stepFamily(1)">+1</button>
+      <button class="pill" onclick="stepFamily(5)">+5</button>
+      <button class="pill" onclick="stepFamily(10)">+10</button>
+    </div>
+    <div class="input-row"><label>或直接輸入件數</label>
+      <input type="number" inputmode="numeric" id="familyCount" class="form-control" placeholder="例如：31" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcShipPreview()"></div>
+    <div id="familyAmtPreview" style="text-align:center;font-weight:700"></div>
+  </div>
+
+  <div id="clientsBox" class="card hidden">
+    <div class="card-title"><span>2. 🚛 大榮客戶明細</span><button class="btn-small" onclick="addClientRow()">＋ 新增客戶</button></div>
+    <div class="quick-row">
+      <button class="pill" onclick="addClientRow({name:'劉建賢'})">劉建賢</button>
+      <button class="pill" onclick="addClientRow({name:'愛海鮮'})">愛海鮮</button>
+      <button class="pill" onclick="addClientRow({name:'愛活體'})">愛活體</button>
+    </div>
+    <div id="clientRowsContainer"></div>
+    <div id="clientsTotalPreview" style="font-weight:700"></div>
+  </div>
+
+  <div id="groupsBox" class="card hidden">
+    <div class="card-title"><span>2. 📦 團購單</span><button class="btn-small" onclick="addGroupRow()">＋ 新增團購單</button></div>
+    <div class="quick-row">
+      <button class="pill" onclick="addGroupRow({leader:'張心儀'})">張心儀</button>
+      <button class="pill" onclick="addGroupRow({leader:'啪啪亞'})">啪啪亞</button>
+      <button class="pill" onclick="addGroupRow({leader:'木生'})">木生</button>
+      <button class="pill" onclick="addGroupRow({leader:'楊瑞昌'})">楊瑞昌</button>
+      <button class="pill" onclick="addGroupRow({leader:'梅森'})">梅森</button>
+    </div>
+    <div id="groupRowsContainer"></div>
+    <div style="font-size:12px;color:var(--muted)">件數與金額選填；貨況與收款會自動進 LINE 日報。</div>
   </div>
 
   <div id="otherMethodBox" class="card hidden">
@@ -281,12 +337,20 @@
   </div>
 </div>
 
-<!-- 分頁 2：泰國蝦收費 -->
+<!-- 分頁 2：每日進貨成本 -->
 <div id="tab-prawn" class="container hidden">
   <div id="prawnEditBanner" class="edit-banner hidden"><span>✏️ 編輯模式：修改後送出會更新原紀錄（核對狀態重置）</span><button class="btn-small" onclick="cancelEditPrawn(true)">取消編輯</button></div>
   <div id="prawnWeekdayWarn" class="warn-banner hidden">⚠️ 提醒：今天是 <span id="warnWeekdayName"></span>，常態無泰國蝦（若特殊情況仍可照常填寫）。</div>
   <div class="card">
-    <div class="card-title">1. 泰國蝦重量與金額</div>
+    <div class="card-title">1. 進貨品項</div>
+    <div class="pill-group" id="itemPills">
+      <button class="pill selected" onclick="selectItem('泰國蝦',this)">🦐 泰國蝦</button>
+      <button class="pill" onclick="selectItem('鮮蚵',this)">🦪 鮮蚵</button>
+      <button class="pill" onclick="selectItem('冰鮮魚',this)">🐟 冰鮮魚</button>
+    </div>
+  </div>
+  <div class="card" id="prawnWeightBox">
+    <div class="card-title">泰國蝦重量與金額</div>
     <div class="input-row"><label>公蝦重量 (斤) × <span id="lblMalePrice">380</span> 元</label>
       <input type="number" step="0.1" inputmode="decimal" id="maleWeight" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
     <div class="input-row"><label>綜合蝦重量 (斤) × <span id="lblMixPrice">300</span> 元</label>
@@ -297,6 +361,15 @@
         <button class="pill" onclick="setPrawnSign(-1,this)">－ 扣項</button>
       </div>
       <input type="number" inputmode="numeric" id="prawnOtherAmt" class="form-control" placeholder="只打正數；若打負號會自動切成扣項" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" onkeydown="prawnOtherKeydown(event)" oninput="handlePrawnOtherInput(this)"></div>
+  </div>
+  <div class="card hidden" id="genericItemBox">
+    <div class="card-title"><span id="genericItemTitle">鮮蚵</span>進貨</div>
+    <div class="input-row"><label>規格（選填）</label>
+      <input type="text" id="genericSpec" class="form-control" placeholder="例如：帶殼/蚵肉、魚種規格" oninput="calcPrawnPreview()"></div>
+    <div class="input-row"><label>數量（斤/件）</label>
+      <input type="number" step="0.1" inputmode="decimal" id="genericQty" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
+    <div class="input-row" style="margin-bottom:0"><label>當日單價（元）</label>
+      <input type="number" inputmode="decimal" id="genericUnitPrice" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
   </div>
   <div class="card">
     <div class="card-title">2. 填單人與付款人</div>
@@ -312,7 +385,7 @@
     <button id="prawnSummaryShortcut" class="summary-shortcut hidden" onclick="goSummaryTab()">👉 去看今日對帳＆分享 LINE</button>
     <div id="prawnDetailPreview" class="detail-preview"></div>
     <div class="total-preview">蝦總重：<strong id="prawnPreviewWeight">0</strong> 斤<br>總金額：<strong id="prawnPreviewAmt">$0</strong></div>
-    <button class="btn-primary" id="prawnSubmitBtn" onclick="submitPrawn()">送出泰國蝦</button>
+    <button class="btn-primary" id="prawnSubmitBtn" onclick="submitPrawn()">送出進貨成本</button>
   </div>
 </div>
 
@@ -338,15 +411,30 @@
     <div id="batchListContainer">尚無紀錄</div>
   </div>
   <div class="card">
-    <div class="card-title">🦐 今日泰國蝦明細</div>
+    <div class="card-title">🦐 今日進貨明細</div>
     <div id="prawnListContainer">尚無紀錄</div>
   </div>
 </div>
 
-<!-- 分頁 4：趨勢 -->
+<!-- 分頁 4：缺貨看板 -->
+<div id="tab-shortage" class="container hidden">
+  <div class="card">
+    <div class="card-title">⚠️ 缺貨看板</div>
+    <div class="input-row"><label>新增缺貨品名規格</label>
+      <input type="text" id="shortageName" class="form-control" placeholder="例如：鮭魚菲力、去骨牛小排200g"></div>
+    <button class="btn-primary" onclick="addShortage()">＋ 新增缺貨</button>
+    <div style="font-size:12px;color:var(--muted);margin-top:8px">未結案品項會自動附在 LINE 日報最下方；到貨結案後隱藏，紀錄保留在試算表。</div>
+  </div>
+  <div class="card">
+    <div class="card-title">目前缺貨追蹤</div>
+    <div id="shortageListContainer">載入中…</div>
+  </div>
+</div>
+
+<!-- 分頁 5：趨勢 -->
 <div id="tab-trend" class="container hidden">
   <div class="card">
-    <div class="card-title"><span>📈 出貨與泰國蝦趨勢</span><button class="btn-small" onclick="loadTrend()">🔄 重新整理</button></div>
+    <div class="card-title"><span>📈 出貨與進貨趨勢</span><button class="btn-small" onclick="loadTrend()">🔄 重新整理</button></div>
     <div class="trend-controls">
       <div class="pill-group" id="trendPresetPills">
         <button class="pill" onclick="selectTrendPreset('last7',this)">近 7 天</button>
@@ -369,7 +457,7 @@
       <div class="pill-group" id="trendTopicPills">
         <button class="pill selected" onclick="selectTrendTopic('all',this)">全部</button>
         <button class="pill" onclick="selectTrendTopic('ship',this)">🚚 只看出貨</button>
-        <button class="pill" onclick="selectTrendTopic('prawn',this)">🦐 只看泰國蝦</button>
+        <button class="pill" onclick="selectTrendTopic('prawn',this)">🦐 只看進貨</button>
       </div>
       <div id="trendRange" class="range-label"></div>
       <div id="trendStaleNotice" class="trend-stale-notice hidden">⚠️ 請選擇區間後按「查詢這個區間」；下方灰色圖表仍為上一區間，尚未更新。</div>
@@ -386,7 +474,7 @@
     <div class="card-title">匯出給 AI 分析</div>
     <button class="copy-btn" onclick="copyTrendCsv()">📋 複製分析報表（CSV，貼給 AI 預估叫貨量）</button>
     <button class="copy-btn" style="margin-top:8px" onclick="copyAiPack()">🤖 複製 AI 叫貨分析包（含提問指令）</button>
-    <div style="font-size:12px;color:var(--muted);margin-top:6px">欄位：日期,星期,檔期,總件數,露營件數,黑貓金額,公蝦斤,綜合斤,泰國蝦總金額。AI 分析包會附上提問指令，貼到 ChatGPT/Gemini 就能直接問。</div>
+    <div style="font-size:12px;color:var(--muted);margin-top:6px">欄位：日期,星期,檔期,總件數,露營件數,黑貓金額,全家件數,公蝦斤,綜合斤,泰國蝦總金額,進貨總成本。AI 分析包會附上提問指令，貼到 ChatGPT/Gemini 就能直接問。</div>
   </div>
 </div>
 
@@ -395,8 +483,9 @@
 var appState = {
 config: null, dateStr: '', weekdayStr: '', shippingRows: [], prawnRows: [],
 trendDays: 7, trendLoadedFor: '', trendMode: 'thisMonth', trendStart: '', trendEnd: '', trendTopic: 'all', shipAgg: 'day', trendMonthCursor: '',
-shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', handler: '', payer: '', tierCounts: {}},
-prawnForm: { handler: '', payer: ''},
+shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {}},
+prawnForm: { handler: '', payer: '', item: '泰國蝦'},
+shortages: [],
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
 prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
 currentTab: 'ship', lastSummaryLoadedAt: 0, lastTrendLoadedAt: 0, trendStale: false,
@@ -645,10 +734,13 @@ lines = [
 record.totalCount + ' 件 / ' + money(record.totalAmt),
 '經手：' + (record.handler || '-') + '｜付款：' + (record.payer || '-')
 ];
+if (record.detail) lines.push('明細：' + record.detail);
 if (record.note) lines.push('備註：' + record.note);
 } else {
 lines = [
-'泰國蝦（公蝦 ' + record.maleWeight + ' 斤 / 綜合 ' + record.mixWeight + ' 斤）',
+(record.item && record.item !== '泰國蝦'
+? record.item + (record.spec ? '(' + record.spec + ')' : '') + ' ' + (record.qty || 0) + ' × ' + money(record.unitPrice || 0)
+: '泰國蝦（公蝦 ' + record.maleWeight + ' 斤 / 綜合 ' + record.mixWeight + ' 斤）'),
 money(record.totalAmt),
 '填單：' + (record.handler || '-') + '｜付款/對象：' + (record.payer || '-')
 ];
@@ -732,7 +824,8 @@ appState.shippingRows = res.shippingRows;
 appState.prawnRows = res.prawnRows;
 appState.batchSubtotals = res.batchSubtotals || null;
 appState.paymentSubtotals = res.paymentSubtotals || null;
-appState.uncheckedDates = res.uncheckedDates || null; // null=舊快取/舊後端無此欄，提示條先隱藏等同步
+appState.uncheckedDates = res.uncheckedDates || null;
+appState.shortages = res.shortages || []; // null=舊快取/舊後端無此欄，提示條先隱藏等同步
 document.getElementById('globalDate').value = res.dateStr;
 document.getElementById('weekdayBadge').innerText = res.weekdayStr;
 updateNonTodayBanner(res.dateStr);
@@ -781,7 +874,7 @@ function switchTab(tabName, btn) {
 appState.currentTab = tabName;
 document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active');});
 btn.classList.add('active');
-['ship', 'prawn', 'summary', 'trend'].forEach(function (t) {
+['ship', 'prawn', 'summary', 'shortage', 'trend'].forEach(function (t) {
 document.getElementById('tab-' + t).classList.add('hidden');
 });
 document.getElementById('shipSubmitBar').classList.add('hidden');
@@ -838,6 +931,7 @@ sel.appendChild(opt);
 if (prev && cfg.holidayList.indexOf(prev) >= 0) sel.value = prev;
 });
 
+document.getElementById('familyPriceLabel').innerText = cfg.familyPrice || 120;
 document.getElementById('lblMalePrice').innerText = cfg.malePrice;
 document.getElementById('lblMixPrice').innerText = cfg.mixPrice;
 }
@@ -876,13 +970,109 @@ calcShipPreview();
 
 function selectMethod(method, btn) {
 selectSingle('method', method, btn);
-var isBlackCat = method === '黑貓宅配';
-document.getElementById('blackCatBox').classList.toggle('hidden',!isBlackCat);
-// 來源/部門所有配送方式都可選（露營也可走大榮/團購/親送）
-document.getElementById('otherMethodBox').classList.toggle('hidden', isBlackCat);
-if (!isBlackCat) document.getElementById('otherMethodTitle').innerText = method;
-updateOtherAmtLabel(method);
+updateMethodBoxes(method);
 calcShipPreview();
+}
+function updateMethodBoxes(method) {
+document.getElementById('blackCatBox').classList.toggle('hidden', method !== '黑貓宅配');
+document.getElementById('familyBox').classList.toggle('hidden', method !== '全家');
+document.getElementById('clientsBox').classList.toggle('hidden', method !== '大榮貨運');
+document.getElementById('groupsBox').classList.toggle('hidden', method !== '團購');
+// 親送（與舊紀錄其他方式）用件數/金額框；來源所有方式都可選
+var useOther = ['黑貓宅配', '全家', '大榮貨運', '團購'].indexOf(method) < 0;
+document.getElementById('otherMethodBox').classList.toggle('hidden', !useOther);
+if (useOther) document.getElementById('otherMethodTitle').innerText = method;
+updateOtherAmtLabel(method);
+if (method === '大榮貨運' && !document.querySelectorAll('#clientRowsContainer .dyn-row').length) addClientRow();
+if (method === '團購' && !document.querySelectorAll('#groupRowsContainer .dyn-row').length) addGroupRow();
+}
+function stepFamily(delta) {
+var el = document.getElementById('familyCount');
+var v = Math.max(0, Number(el.value || 0) + delta);
+el.value = v;
+calcShipPreview();
+}
+function addClientRow(data) {
+data = data || {};
+var div = document.createElement('div');
+div.className = 'dyn-row client-row';
+div.innerHTML =
+'<input type="text" class="cl-name form-control" placeholder="收貨對象" oninput="calcShipPreview()">' +
+'<input type="number" inputmode="numeric" class="cl-count form-control" placeholder="件數" onfocus="this.select()" oninput="calcShipPreview()">' +
+'<input type="number" inputmode="numeric" class="cl-amt form-control" placeholder="運費" onfocus="this.select()" oninput="calcShipPreview()">' +
+'<button class="btn-del" onclick="this.parentElement.remove();calcShipPreview()">✕</button>';
+document.getElementById('clientRowsContainer').appendChild(div);
+div.querySelector('.cl-name').value = data.name || '';
+div.querySelector('.cl-count').value = data.count || '';
+div.querySelector('.cl-amt').value = data.amt || '';
+calcShipPreview();
+}
+function getClientsFromDOM() {
+var arr = [];
+document.querySelectorAll('#clientRowsContainer .client-row').forEach(function (row) {
+var name = row.querySelector('.cl-name').value.trim();
+var count = Math.max(0, Math.round(Number(row.querySelector('.cl-count').value || 0)));
+var amt = Math.round(Number(row.querySelector('.cl-amt').value || 0));
+if (name && count > 0) arr.push({ name: name, count: count, amt: amt });
+});
+return arr;
+}
+function parseClientDetail(detail) {
+var arr = [];
+String(detail || '').split(';').forEach(function (part) {
+var m = part.trim().match(/^(.+?)\s*[:：]\s*(\d+)\s*件\s*\/\s*\$?\s*(-?\d+)$/);
+if (m) arr.push({ name: m[1].trim(), count: Number(m[2]), amt: Number(m[3]) });
+});
+return arr;
+}
+function addGroupRow(data) {
+data = data || {};
+var div = document.createElement('div');
+div.className = 'dyn-row group-row';
+div.innerHTML =
+'<input type="text" class="gr-leader form-control" placeholder="團主" oninput="calcShipPreview()">' +
+'<select class="gr-delivery form-control" onchange="calcShipPreview()"><option>宅配</option><option>自取</option><option>親送</option></select>' +
+'<select class="gr-shortage form-control" onchange="calcShipPreview()"><option>無缺貨</option><option>有缺貨</option></select>' +
+'<select class="gr-payment form-control" onchange="calcShipPreview()"><option>已收款</option><option>未收款</option></select>' +
+'<input type="number" inputmode="numeric" class="gr-count form-control" placeholder="件數(選填)" onfocus="this.select()" oninput="calcShipPreview()">' +
+'<input type="number" inputmode="numeric" class="gr-amt form-control" placeholder="金額(選填)" onfocus="this.select()" oninput="calcShipPreview()">' +
+'<button class="btn-del" onclick="this.parentElement.remove();calcShipPreview()">✕</button>';
+document.getElementById('groupRowsContainer').appendChild(div);
+div.querySelector('.gr-leader').value = data.leader || '';
+if (data.delivery) div.querySelector('.gr-delivery').value = data.delivery;
+if (data.shortage) div.querySelector('.gr-shortage').value = data.shortage;
+if (data.payment) div.querySelector('.gr-payment').value = data.payment;
+div.querySelector('.gr-count').value = data.count || '';
+div.querySelector('.gr-amt').value = data.amt || '';
+calcShipPreview();
+}
+function getGroupsFromDOM() {
+var arr = [];
+document.querySelectorAll('#groupRowsContainer .group-row').forEach(function (row) {
+var leader = row.querySelector('.gr-leader').value.trim();
+if (!leader) return;
+arr.push({
+leader: leader,
+delivery: row.querySelector('.gr-delivery').value,
+shortage: row.querySelector('.gr-shortage').value,
+payment: row.querySelector('.gr-payment').value,
+count: Math.max(0, Math.round(Number(row.querySelector('.gr-count').value || 0))),
+amt: Math.round(Number(row.querySelector('.gr-amt').value || 0))
+});
+});
+return arr;
+}
+function parseGroupDetail(detail) {
+var arr = [];
+String(detail || '').split(';').forEach(function (part) {
+var seg = part.trim().split('|').map(function (x) { return x.trim(); });
+if (seg.length >= 4 && seg[0]) {
+var m = (seg[4] || '').match(/(\d+)\s*件\s*\/\s*\$?\s*(-?\d+)/);
+arr.push({ leader: seg[0], delivery: seg[1], shortage: seg[2], payment: seg[3],
+count: m ? Number(m[1]) : 0, amt: m ? Number(m[2]) : 0 });
+}
+});
+return arr;
 }
 function updateOtherAmtLabel(method) {
 var label = document.getElementById('otherAmtLabel');
@@ -980,6 +1170,19 @@ if (appState.editExtraPreserved) {
 count += Number(appState.editExtraPreserved.count || 0);
 amt += Number(appState.editExtraPreserved.amt || 0);
 }
+} else if (appState.shipForm.method === '全家') {
+count = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
+amt = count * Number(appState.config.familyPrice || 120);
+document.getElementById('familyCountDisplay').innerText = count;
+document.getElementById('familyAmtPreview').innerText =
+'均一價 $' + (appState.config.familyPrice || 120) + ' × ' + count + ' 件 ＝ ' + money(amt);
+} else if (appState.shipForm.method === '大榮貨運') {
+var clients = getClientsFromDOM();
+clients.forEach(function (c) { count += c.count; amt += c.amt; });
+document.getElementById('clientsTotalPreview').innerText =
+'今日大榮共 ' + clients.length + ' 家廠商 / ' + count + ' 件 / 總運費 ' + money(amt);
+} else if (appState.shipForm.method === '團購') {
+getGroupsFromDOM().forEach(function (g) { count += g.count; amt += g.amt; });
 } else {
 count = Number(document.getElementById('otherCount').value || 0);
 amt = Number(document.getElementById('otherAmt').value || 0);
@@ -995,8 +1198,9 @@ if (!el || !appState.config) return;
 var f = appState.shipForm;
 var parts = [];
 parts.push(f.batch || '未選批次');
-parts.push(f.method === '黑貓宅配' ? '黑貓(' + f.channel + ')' :
-(f.channel === '露營' ? f.method + '(露營)' : f.method));
+parts.push(f.method === '黑貓宅配'
+? '黑貓(' + f.channel + (f.channel === '露營' ? '' : '/' + (f.tempZone || '冷凍')) + ')'
+: (f.channel === '露營' ? f.method + '(露營)' : f.method));
 var detail = [];
 if (f.method === '黑貓宅配') {
 appState.config.blackCatTiers.forEach(function (t) {
@@ -1005,6 +1209,15 @@ if (c > 0) detail.push(t.price + '×' + c);
 });
 getExtrasFromDOM().forEach(function (ex) { detail.push('追加' + ex.price + '×' + ex.qty); });
 if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
+} else if (f.method === '全家') {
+var fc = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
+if (fc > 0) detail.push(fc + '件×$' + (appState.config.familyPrice || 120));
+} else if (f.method === '大榮貨運') {
+getClientsFromDOM().forEach(function (c) { detail.push(c.name + c.count + '件/' + money(c.amt)); });
+} else if (f.method === '團購') {
+getGroupsFromDOM().forEach(function (g) {
+detail.push(g.leader + ' ' + g.shortage + ' ' + g.payment + '(' + g.delivery + ')');
+});
 } else {
 var oc = Number(document.getElementById('otherCount').value || 0);
 var oa = Number(document.getElementById('otherAmt').value || 0);
@@ -1028,13 +1241,13 @@ if (sel.value !== '平常日' && sel.options.length) sel.selectedIndex = 0;
 function resetShipDefaultsAfterEdit() {
 appState.shipForm.method = '黑貓宅配';
 appState.shipForm.channel = '官網/蝦皮';
+appState.shipForm.tempZone = '冷凍';
+setPillSelected('tempZonePills', '❄️ 冷凍');
 document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
 b.classList.toggle('selected', i === 0);
 });
 setPillSelected('channelPills', '官網/蝦皮');
-document.getElementById('blackCatBox').classList.remove('hidden');
-document.getElementById('otherMethodBox').classList.add('hidden');
-updateOtherAmtLabel('黑貓宅配');
+updateMethodBoxes('黑貓宅配');
 resetHolidaySelect('shipHoliday');
 }
 function resetBatchPayerShip() {
@@ -1054,20 +1267,22 @@ appState.editingShipId = '';
 document.getElementById('shipEditBanner').classList.add('hidden');
 document.getElementById('shipSubmitBtn').innerText = '送出出貨單';
 if (!clearForm) return;
-appState.shipForm = { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', handler: '', payer: '', tierCounts: {} };
+appState.shipForm = { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {} };
 if (appState.config) appState.config.blackCatTiers.forEach(function (t) {
 appState.shipForm.tierCounts[t.price] = 0;
 });
 document.querySelectorAll('#batchPills .pill').forEach(function (b) { b.classList.remove('selected'); });
 setPillSelected('channelPills', '官網/蝦皮');
+setPillSelected('tempZonePills', '❄️ 冷凍');
 document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
 b.classList.toggle('selected', i === 0);
 });
-document.getElementById('blackCatBox').classList.remove('hidden');
-document.getElementById('otherMethodBox').classList.add('hidden');
-updateOtherAmtLabel('黑貓宅配');
+updateMethodBoxes('黑貓宅配');
 document.getElementById('otherCount').value = '';
 document.getElementById('otherAmt').value = '';
+document.getElementById('familyCount').value = '';
+document.getElementById('clientRowsContainer').innerHTML = '';
+document.getElementById('groupRowsContainer').innerHTML = '';
 document.getElementById('extraRowsContainer').innerHTML = '';
 clearExtraParseWarning();
 document.getElementById('shipNote').value = '';
@@ -1090,6 +1305,7 @@ appState.editingShipId = id;
 appState.shipForm.batch = s.batch || '';
 appState.shipForm.method = s.method;
 appState.shipForm.channel = (!s.channel || s.channel === '-') ? '官網/蝦皮' : s.channel;
+appState.shipForm.tempZone = s.tempZone || '冷凍';
 appState.shipForm.handler = s.handler;
 appState.shipForm.payer = s.payer;
 appState.shipForm.tierCounts = {};
@@ -1106,11 +1322,24 @@ var on = b.innerText.indexOf(s.method) >= 0;
 b.classList.toggle('selected', on);
 });
 setPillSelected('channelPills', appState.shipForm.channel);
+setPillSelected('tempZonePills', appState.shipForm.tempZone === '冷藏' ? '🧊 冷藏'
+: (appState.shipForm.tempZone === '常溫' ? '📦 常溫' : '❄️ 冷凍'));
 var isBlackCat = s.method === '黑貓宅配';
-document.getElementById('blackCatBox').classList.toggle('hidden', !isBlackCat);
-document.getElementById('otherMethodBox').classList.toggle('hidden', isBlackCat);
-updateOtherAmtLabel(s.method);
-if (!isBlackCat) {
+updateMethodBoxes(s.method);
+document.getElementById('familyCount').value = s.method === '全家' ? s.totalCount : '';
+document.getElementById('clientRowsContainer').innerHTML = '';
+document.getElementById('groupRowsContainer').innerHTML = '';
+if (s.method === '大榮貨運') {
+var clients = parseClientDetail(s.detail);
+if (!clients.length) clients = [{ name: '', count: s.totalCount, amt: s.totalAmt }];
+clients.forEach(function (c) { addClientRow(c); });
+}
+if (s.method === '團購') {
+var groups = parseGroupDetail(s.detail);
+if (!groups.length) groups = [{ leader: '', count: s.totalCount, amt: s.totalAmt }];
+groups.forEach(function (g) { addGroupRow(g); });
+}
+if (!isBlackCat && ['全家', '大榮貨運', '團購'].indexOf(s.method) < 0) {
 document.getElementById('otherMethodTitle').innerText = s.method;
 document.getElementById('otherCount').value = s.totalCount;
 document.getElementById('otherAmt').value = s.totalAmt;
@@ -1172,8 +1401,15 @@ function submitShipping() {
 if (!appState.shipForm.batch) { showToast('請點選「出貨批次」（第1批/第2批/第3批/追加）！', 'warn'); return; }
 if (!appState.shipForm.handler) { showToast('請點選「經手人 / 填表人」！', 'warn'); return; }
 if (!appState.shipForm.payer) { showToast('請點選「付款人」（誰付錢給貨運行）！', 'warn'); return; }
-if (Number(document.getElementById('shipPreviewCount').innerText || 0) <= 0) {
+if (Number(document.getElementById('shipPreviewCount').innerText || 0) <= 0 &&
+!(appState.shipForm.method === '團購' && getGroupsFromDOM().length)) {
 showToast('件數不可為 0，請先輸入出貨件數！', 'warn'); return;
+}
+if (appState.shipForm.method === '大榮貨運' && !getClientsFromDOM().length) {
+showToast('請至少填一位大榮收貨對象與件數！', 'warn'); return;
+}
+if (appState.shipForm.method === '團購' && !getGroupsFromDOM().length) {
+showToast('請至少填一位團主！', 'warn'); return;
 }
 var payload = {
 date: document.getElementById('globalDate').value,
@@ -1181,9 +1417,14 @@ holiday: document.getElementById('shipHoliday').value,
 batch: appState.shipForm.batch,
 method: appState.shipForm.method,
 channel: appState.shipForm.channel,
+tempZone: appState.shipForm.tempZone || '冷凍',
+clients: getClientsFromDOM(),
+groups: getGroupsFromDOM(),
 tierCounts: appState.shipForm.tierCounts,
 extras: getExtrasFromDOM(),
-otherCount: document.getElementById('otherCount').value,
+otherCount: appState.shipForm.method === '全家'
+? document.getElementById('familyCount').value
+: document.getElementById('otherCount').value,
 otherAmt: document.getElementById('otherAmt').value,
 handler: appState.shipForm.handler,
 payer: appState.shipForm.payer,
@@ -1203,6 +1444,11 @@ hideError();
 resetBlackCat();
 document.getElementById('otherCount').value = '';
 document.getElementById('otherAmt').value = '';
+document.getElementById('familyCount').value = '';
+document.getElementById('clientRowsContainer').innerHTML = '';
+document.getElementById('groupRowsContainer').innerHTML = '';
+if (appState.shipForm.method === '大榮貨運') addClientRow();
+if (appState.shipForm.method === '團購') addGroupRow();
 document.getElementById('shipNote').value = '';
 cancelEditShip();
 resetBatchPayerShip(); // 批次/付款人回到未選，防下一筆沿用；經手人保留
@@ -1217,6 +1463,19 @@ showError('儲存失敗（尚未存入）：' + err.message, submitShipping);
 });
 }
 
+function selectItem(item, btn) {
+btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected'); });
+btn.classList.add('selected');
+appState.prawnForm.item = item;
+updateItemBoxes(item);
+calcPrawnPreview();
+}
+function updateItemBoxes(item) {
+var isPrawn = item === '泰國蝦';
+document.getElementById('prawnWeightBox').classList.toggle('hidden', !isPrawn);
+document.getElementById('genericItemBox').classList.toggle('hidden', isPrawn);
+document.getElementById('genericItemTitle').innerText = item;
+}
 function setPrawnSign(sign, btn) {
 appState.prawnOtherSign = sign;
 var buttons = btn && btn.parentElement
@@ -1252,9 +1511,20 @@ return appState.prawnOtherSign * Math.abs(Number(document.getElementById('prawnO
 function calcPrawnPreview() {
 if (!appState.config) return;
 var cfg = appState.config;
+var item = appState.prawnForm.item || '泰國蝦';
 var mw = Number(document.getElementById('maleWeight').value || 0);
 var xw = Number(document.getElementById('mixWeight').value || 0);
 var oth = prawnOtherSigned();
+if (item !== '泰國蝦') {
+var qty = Number(document.getElementById('genericQty').value || 0);
+var unit = Number(document.getElementById('genericUnitPrice').value || 0);
+document.getElementById('prawnPreviewWeight').innerText = Math.round(qty * 10) / 10;
+document.getElementById('prawnPreviewAmt').innerText =
+money(Math.round(qty * unit) + Math.round(oth));
+updatePrawnDetailPreview(mw, xw, oth);
+if (!appState.suppressShortcutHide) hideSummaryShortcuts();
+return;
+}
 document.getElementById('prawnPreviewWeight').innerText = Math.round((mw + xw) * 10) / 10;
 document.getElementById('prawnPreviewAmt').innerText =
 money(Math.round(mw * cfg.malePrice) + Math.round(xw * cfg.mixPrice) + Math.round(oth));
@@ -1265,10 +1535,20 @@ function updatePrawnDetailPreview(mw, xw, oth) {
 var el = document.getElementById('prawnDetailPreview');
 if (!el) return;
 var parts = [];
+var item = appState.prawnForm.item || '泰國蝦';
+if (item !== '泰國蝦') {
+var qty = Number(document.getElementById('genericQty').value || 0);
+var unit = Number(document.getElementById('genericUnitPrice').value || 0);
+var spec = document.getElementById('genericSpec').value.trim();
+parts.push(item + (spec ? '(' + spec + ')' : ''));
+if (qty > 0) parts.push(qty + '×$' + unit);
+} else {
 if (mw > 0) parts.push('公蝦' + mw + '斤');
 if (xw > 0) parts.push('綜合' + xw + '斤');
+}
 if (oth > 0) parts.push('折讓/手收加項' + oth);
 if (oth < 0) parts.push('折讓/手收扣項' + Math.abs(oth));
+if (parts.length === 1 && item !== '泰國蝦') parts.push('尚未輸入數量');
 if (!parts.length) parts.push('尚未輸入斤數');
 if (appState.prawnForm.handler) parts.push('填單 ' + appState.prawnForm.handler);
 var custom = document.getElementById('prawnCustomPayer').value.trim();
@@ -1279,13 +1559,17 @@ el.innerText = parts.join('｜');
 function cancelEditPrawn(clearForm) {
 appState.editingPrawnId = '';
 document.getElementById('prawnEditBanner').classList.add('hidden');
-document.getElementById('prawnSubmitBtn').innerText = '送出泰國蝦';
+document.getElementById('prawnSubmitBtn').innerText = '送出進貨成本';
 if (!clearForm) return;
-appState.prawnForm = { handler: '', payer: '' };
-['maleWeight', 'mixWeight', 'prawnOtherAmt', 'prawnCustomPayer', 'prawnNote'].forEach(function (id) {
+appState.prawnForm = { handler: '', payer: '', item: '泰國蝦' };
+['maleWeight', 'mixWeight', 'prawnOtherAmt', 'prawnCustomPayer', 'prawnNote', 'genericSpec', 'genericQty', 'genericUnitPrice'].forEach(function (id) {
 document.getElementById(id).value = '';
 });
 setPrawnSign(1, document.querySelectorAll('#prawnSignToggle .pill')[0]);
+document.querySelectorAll('#itemPills .pill').forEach(function (b, i) {
+b.classList.toggle('selected', i === 0);
+});
+updateItemBoxes('泰國蝦');
 var holiday = document.getElementById('prawnHoliday');
 if (holiday.options.length) holiday.selectedIndex = 0;
 var today = todayStrLocal();
@@ -1302,14 +1586,22 @@ var p = null;
 appState.prawnRows.forEach(function (r) { if (r.id === id) p = r; });
 if (!p) { showToast('找不到這筆紀錄，請重新整理。', 'error'); return; }
 appState.editingPrawnId = id;
+appState.prawnForm.item = p.item || '泰國蝦';
 appState.prawnForm.handler = p.handler;
 var inList = appState.config && appState.config.payerList.indexOf(p.payer) >= 0;
 appState.prawnForm.payer = inList ? p.payer : '';
 document.getElementById('prawnCustomPayer').value = inList ? '' : (p.payer || '');
 document.getElementById('globalDate').value = p.date;
 updateNonTodayBanner(p.date);
+document.querySelectorAll('#itemPills .pill').forEach(function (b) {
+b.classList.toggle('selected', b.innerText.indexOf(appState.prawnForm.item) >= 0);
+});
+updateItemBoxes(appState.prawnForm.item);
 document.getElementById('maleWeight').value = p.maleWeight || '';
 document.getElementById('mixWeight').value = p.mixWeight || '';
+document.getElementById('genericSpec').value = p.spec || '';
+document.getElementById('genericQty').value = p.qty || '';
+document.getElementById('genericUnitPrice').value = p.unitPrice || '';
 // 負數自動切扣項，輸入框只顯示正數（iPhone 數字鍵盤無負號）
 var sign = p.otherAmt < 0 ? -1 : 1;
 appState.prawnOtherSign = sign;
@@ -1330,13 +1622,18 @@ function submitPrawn() {
 if (!appState.prawnForm.handler) { showToast('請點選「填單人」！', 'warn'); return; }
 var customPayer = document.getElementById('prawnCustomPayer').value.trim();
 if (!customPayer && !appState.prawnForm.payer) { showToast('請點選「付款人 / 收付款對象」！', 'warn'); return; }
+var item = appState.prawnForm.item || '泰國蝦';
 var mw = Number(document.getElementById('maleWeight').value || 0);
 var xw = Number(document.getElementById('mixWeight').value || 0);
 var oth = prawnOtherSigned();
-if (mw === 0 && xw === 0 && oth === 0) { showToast('請至少輸入一項重量或金額！', 'warn'); return; }
+var genericQty = Number(document.getElementById('genericQty').value || 0);
+if (item !== '泰國蝦' && genericQty <= 0) { showToast('請輸入' + item + '數量！', 'warn'); return; }
+if (item === '泰國蝦' && mw === 0 && xw === 0 && oth === 0) { showToast('請至少輸入一項重量或金額！', 'warn'); return; }
 var payload = {
 date: document.getElementById('globalDate').value,
 holiday: document.getElementById('prawnHoliday').value,
+item: item, spec: document.getElementById('genericSpec').value.trim(),
+qty: genericQty, unitPrice: Number(document.getElementById('genericUnitPrice').value || 0),
 maleWeight: mw, mixWeight: xw, otherAmt: oth,
 handler: appState.prawnForm.handler,
 payer: customPayer || appState.prawnForm.payer,
@@ -1344,13 +1641,13 @@ note: document.getElementById('prawnNote').value
 };
 var editing = appState.editingPrawnId;
 setShareLock(true);
-showLoading(true, editing ? '正在儲存修改…' : '正在儲存泰國蝦紀錄…');
+showLoading(true, editing ? '正在儲存修改…' : '正在儲存進貨紀錄…');
 var req = editing
 ? api('editPrawn', { id: editing, payload: payload, pin: appState.adminPin })
 : api('savePrawn', { payload: payload });
 req.then(function (res) {
 hideError();
-['maleWeight', 'mixWeight', 'prawnOtherAmt', 'prawnCustomPayer', 'prawnNote'].forEach(function (id) {
+['maleWeight', 'mixWeight', 'prawnOtherAmt', 'prawnCustomPayer', 'prawnNote', 'genericSpec', 'genericQty', 'genericUnitPrice'].forEach(function (id) {
 document.getElementById(id).value = '';
 });
 cancelEditPrawn();
@@ -1360,7 +1657,7 @@ setPrawnSign(1, document.querySelectorAll('#prawnSignToggle .pill')[0]);
 applySummary(res, true);
 showLoading(false);
 showSummaryShortcut('prawn');
-showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 泰國蝦紀錄已儲存至雲端！', 'success');
+showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 進貨紀錄已儲存至雲端！', 'success');
 }).catch(function (err) {
 showLoading(false);
 showError('儲存失敗（尚未存入）：' + err.message, submitPrawn);
@@ -1499,6 +1796,7 @@ return arr;
 
 function channelDisplay(s) {
 var ch = (!s.channel || s.channel === '-')? '官網/蝦皮': s.channel;
+if (s.method === '全家') return '🏪 全家';
 if (s.method === '黑貓宅配') return '黑貓宅配 (' + ch + ')';
 if (ch === '露營') return s.method + '(露營)';
 if (ch === '其他') return s.method + '(其他)';
@@ -1531,11 +1829,61 @@ updateNonTodayBanner(dateStr);
 loadData(dateStr);
 }
 
+function renderShortages() {
+var el = document.getElementById('shortageListContainer');
+if (!el) return;
+var list = appState.shortages || [];
+if (!list.length) {
+el.innerHTML = '<div style="color:var(--muted);font-size:13px">目前無缺貨 🎉</div>';
+return;
+}
+el.innerHTML = list.map(function (x) {
+var nextBtn = x.status === '缺貨'
+? '<button class="btn-small" onclick="updateShortageStatus(\'' + esc(x.id) + '\',\'已叫貨\')">改已叫貨</button>'
+: '<button class="btn-small" onclick="updateShortageStatus(\'' + esc(x.id) + '\',\'缺貨\')">改回缺貨</button>';
+return '<div class="shortage-item"><span><strong>' + esc(x.name) + '</strong> ' +
+'<span class="shortage-status' + (x.status === '已叫貨'? ' ordered': '') + '">' + esc(x.status) + '</span>' +
+(x.note? '<div style="color:var(--muted);font-size:12px">' + esc(x.note) + '</div>': '') +
+'</span><span style="display:flex;gap:6px">' + nextBtn +
+'<button class="btn-small" onclick="updateShortageStatus(\'' + esc(x.id) + '\',\'已到貨結案\')">✅ 已到貨結案</button></span></div>';
+}).join('');
+}
+function addShortage() {
+var name = document.getElementById('shortageName').value.trim();
+if (!name) { showToast('請輸入缺貨品名規格！', 'warn'); return;}
+setShareLock(true);
+showLoading(true, '正在新增缺貨…');
+api('addShortage', { payload: { name: name, date: appState.dateStr}}).then(function (res) {
+hideError();
+document.getElementById('shortageName').value = '';
+applySummary(res, true);
+showLoading(false);
+showToast('✅ 已新增缺貨：' + name, 'success');
+}).catch(function (err) {
+showLoading(false);
+showError('新增缺貨失敗：' + err.message, addShortage);
+});
+}
+function updateShortageStatus(id, status) {
+setShareLock(true);
+showLoading(true, '正在更新缺貨狀態…');
+api('updateShortage', { id: id, payload: { status: status, date: appState.dateStr}}).then(function (res) {
+hideError();
+applySummary(res, true);
+showLoading(false);
+showToast('✅ 缺貨狀態已更新為「' + status + '」。', 'success');
+}).catch(function (err) {
+showLoading(false);
+showError('更新缺貨失敗：' + err.message, function () { updateShortageStatus(id, status);});
+});
+}
+
 function renderSummaryUI() {
 var ships = appState.shippingRows;
 var prawns = appState.prawnRows;
 renderUncheckedDates();
 renderToggleAllBtn();
+renderShortages();
 
 // 依批次小計（後端 batchSubtotals；舊快取無此欄位時前端自行加總）
 var subs = appState.batchSubtotals;
@@ -1568,6 +1916,8 @@ return '<div class="batch-item ' + (isCamp? 'camp': '') + (s.status === '已確�
 '<div class="batch-head"><span>' + title + statusTagHtml(s) + '</span>' +
 '<span>' + s.totalCount + ' 件 / ' + money(s.totalAmt) + '</span></div>' +
 (details.length? '<div>明細：' + esc(details.join('、')) + '</div>': '') +
+(s.method === '黑貓宅配'? '<div>溫層：' + esc(s.channel === '露營'? '露營（獨立統計）': (s.tempZone || '冷凍')) + '</div>': '') +
+(s.detail? '<div>明細：' + esc(s.detail) + '</div>': '') +
 '<div style="color:var(--muted);margin-top:2px">經手：' + esc(s.handler) + ' ｜ 付款：' + esc(s.payer) +
 (s.note? ' ｜ 備註：' + esc(s.note): '') + '</div>' +
 recordActionsHtml('ship', s) + '</div>';
@@ -1576,11 +1926,16 @@ recordActionsHtml('ship', s) + '</div>';
 
 var prawnEl = document.getElementById('prawnListContainer');
 if (prawns.length === 0) {
-prawnEl.innerHTML = '<div style="color:var(--muted);font-size:13px">今日尚無泰國蝦紀錄</div>';
+prawnEl.innerHTML = '<div style="color:var(--muted);font-size:13px">今日尚無進貨紀錄</div>';
 } else {
 prawnEl.innerHTML = prawns.map(function (p) {
+var item = p.item || '泰國蝦';
+var head = item === '泰國蝦'
+? '🦐 泰國蝦 公蝦 ' + p.maleWeight + '斤 / 綜合 ' + p.mixWeight + '斤'
+: (item === '鮮蚵'? '🦪 ': '🐟 ') + item + (p.spec? '(' + esc(p.spec) + ')': '') +
+' ' + (p.qty || 0) + ' × ' + money(p.unitPrice || 0);
 return '<div class="batch-item prawn' + (p.status === '已確認'? ' confirmed': '') + '">' +
-'<div class="batch-head"><span>公蝦 ' + p.maleWeight + '斤 / 綜合 ' + p.mixWeight + '斤' + statusTagHtml(p) + '</span>' +
+'<div class="batch-head"><span>' + head + statusTagHtml(p) + '</span>' +
 '<span>' + money(p.totalAmt) + '</span></div>' +
 '<div style="color:var(--muted)">填單：' + esc(p.handler) + ' ｜ 付款/對象：' + esc(p.payer) +
 (p.otherAmt? ' ｜ 折讓/手收/特殊加減:' + money(p.otherAmt): '') +
@@ -1589,68 +1944,117 @@ recordActionsHtml('prawn', p) + '</div>';
 }).join('');
 }
 
-// LINE 戰報（黑貓官網/蝦皮與露營分開；大榮/團購/親送的露營也分開列）
-var bcWeb = { count: 0, amt: 0, t130: 0, t155: 0, t160: 0, t210: 0, t225: 0, t270: 0, t400: 0, extras: []};
-var bcCamp = { count: 0, amt: 0, t130: 0, t155: 0, t160: 0, t210: 0, t225: 0, t270: 0, t400: 0, extras: []};
-var bcOther = { count: 0, amt: 0, t130: 0, t155: 0, t160: 0, t210: 0, t225: 0, t270: 0, t400: 0, extras: []};
-var others = {};
+// LINE 日報 v2.0：網路宅配（黑貓溫層/露營+全家）、大榮明細、團購、進貨、缺貨、付款明細
+var bc = { count: 0, amt: 0, camp: 0, frozen: 0, chilled: 0, ambient: 0, tiers: {}};
+var family = { count: 0, amt: 0};
+var dayunClients = [], dayun = { count: 0, amt: 0};
+var groupLines = [], groupTotals = { count: 0, amt: 0};
+var otherLines = {};
 var totalShipCount = 0, handlers = {};
 ships.forEach(function (s) {
 totalShipCount += s.totalCount;
 if (s.handler) handlers[s.handler] = true;
 if (s.method === '黑貓宅配') {
-var box = s.channel === '露營'? bcCamp: (s.channel === '其他'? bcOther: bcWeb);
-box.count += s.totalCount; box.amt += s.totalAmt;
-box.t130 += s.t130; box.t155 += s.t155; box.t160 += s.t160;
-box.t210 += s.t210; box.t225 += s.t225; box.t270 += s.t270; box.t400 += s.t400;
-if (s.extraDetail) box.extras.push(s.extraDetail);
+bc.count += s.totalCount; bc.amt += s.totalAmt;
+// 露營獨立歸類，不重複計入溫層：露營+冷凍+冷藏+常溫 = 黑貓總件數
+if (s.channel === '露營') bc.camp += s.totalCount;
+else if (s.tempZone === '冷藏') bc.chilled += s.totalCount;
+else if (s.tempZone === '常溫') bc.ambient += s.totalCount;
+else bc.frozen += s.totalCount; // 空白溫層舊資料視為冷凍
+[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
+var c = Number(s['t' + price] || 0);
+if (c) bc.tiers[price] = (bc.tiers[price] || 0) + c;
+});
+if (s.extraDetail) bc.tiers['追加:' + s.extraDetail] = (bc.tiers['追加:' + s.extraDetail] || 0) + 1;
+} else if (s.method === '全家') {
+family.count += s.totalCount; family.amt += s.totalAmt;
+} else if (s.method === '大榮貨運') {
+dayun.count += s.totalCount; dayun.amt += s.totalAmt;
+var clients = parseClientDetail(s.detail);
+if (clients.length) clients.forEach(function (c) { dayunClients.push(c);});
+else dayunClients.push({ name: s.note || '大榮貨運', count: s.totalCount, amt: s.totalAmt});
+} else if (s.method === '團購') {
+groupTotals.count += s.totalCount; groupTotals.amt += s.totalAmt;
+var groups = parseGroupDetail(s.detail);
+if (groups.length) groups.forEach(function (g) { groupLines.push(g);});
+else groupLines.push({ leader: s.note || '團購', delivery: '宅配', shortage: '無缺貨', payment: '未收款'});
 } else {
 var label = channelDisplay(s);
-if (!others[label]) others[label] = { count: 0, amt: 0};
-others[label].count += s.totalCount;
-others[label].amt += s.totalAmt;
+if (!otherLines[label]) otherLines[label] = { count: 0, amt: 0};
+otherLines[label].count += s.totalCount;
+otherLines[label].amt += s.totalAmt;
 }
 });
-function formatBcLine(box) {
-var arr = [];
-if (box.t130) arr.push('130×' + box.t130);
-if (box.t155) arr.push('155×' + box.t155);
-if (box.t160) arr.push('160×' + box.t160);
-if (box.t210) arr.push('210×' + box.t210);
-if (box.t225) arr.push('225×' + box.t225);
-if (box.t270) arr.push('270×' + box.t270);
-if (box.t400) arr.push('400外島×' + box.t400);
-if (box.extras.length) arr.push('追加:' + box.extras.join(','));
-return arr.length? '\n └ ' + arr.join('、'): '';
-}
-var maleW = 0, mixW = 0, prawnTotalAmt = 0, prawnOtherAmt = 0;
+var maleW = 0, mixW = 0, prawnAmt = 0, prawnOtherAmt = 0, purchaseAmt = 0;
+var genericItems = {};
 prawns.forEach(function (p) {
-maleW += p.maleWeight; mixW += p.mixWeight; prawnTotalAmt += p.totalAmt; prawnOtherAmt += Number(p.otherAmt || 0);
+purchaseAmt += p.totalAmt;
 if (p.handler) handlers[p.handler] = true;
-});
-
-var msg = '📅 \u3010' + appState.dateStr + ' (' + appState.weekdayStr + ') 出貨與泰國蝦日報\u3011\n';
-msg += '━━━━━━━━━━━━━━\n';
-msg += '📦 今日總出貨：' + totalShipCount + ' 件\n';
-if (bcWeb.count > 0) msg += '• 黑貓(官網/蝦皮)：' + bcWeb.count + ' 件 (' + money(bcWeb.amt) + ')' + formatBcLine(bcWeb) + '\n';
-if (bcCamp.count > 0) msg += '• 黑貓(🏕️露營)：' + bcCamp.count + ' 件 (' + money(bcCamp.amt) + ')' + formatBcLine(bcCamp) + '\n';
-if (bcOther.count > 0) msg += '• 黑貓(其他)：' + bcOther.count + ' 件 (' + money(bcOther.amt) + ')' + formatBcLine(bcOther) + '\n';
-Object.keys(others).forEach(function (label) {
-var o = others[label];
-if (o.count > 0) msg += '• ' + label + '：' + o.count + ' 件' + (o.amt? ' (' + money(o.amt) + ')': '') + '\n';
-});
-if (totalShipCount === 0) msg += '• 今日尚無宅配/出貨紀錄\n';
-msg += '━━━━━━━━━━━━━━\n';
-if (prawns.length > 0) {
-msg += '🦐 泰國蝦：公蝦 ' + (Math.round(maleW * 10) / 10) + '斤 / 綜合 ' + (Math.round(mixW * 10) / 10) + '斤\n';
-msg += '💰 蝦類總金額：' + money(prawnTotalAmt) + '\n';
-if (prawnOtherAmt !== 0) msg += '🧾 折讓／手收／特殊加減（不含大榮宅配）：' +
-(prawnOtherAmt > 0 ? '+' : '-') + money(Math.abs(prawnOtherAmt)) + '\n';
+var item = p.item || '泰國蝦';
+if (item === '泰國蝦') {
+maleW += p.maleWeight; mixW += p.mixWeight; prawnAmt += p.totalAmt;
+prawnOtherAmt += Number(p.otherAmt || 0);
 } else {
-msg += '🦐 泰國蝦：今日無紀錄\n';
+if (!genericItems[item]) genericItems[item] = [];
+genericItems[item].push(p);
 }
-// 付款人小計（運費/蝦款分開；只有員工名單內的人才標「代墊」，
-// 外部客戶/盤商手打名稱只印名字，避免「王老闆代墊」的語意烏龍）
+});
+var md = appState.dateStr? appState.dateStr.slice(5).replace('-', '/'): '';
+var msg = '📅 ' + md + '（' + appState.weekdayStr + '）宅配 & 出貨日報\n';
+msg += '━━━━━━━━━━━━━━\n';
+msg += '📦 網路總宅配件數：' + (bc.count + family.count) + ' 件\n';
+msg += '共 ' + bc.count + ' 件（運費 ' + money(bc.amt) + '）\n';
+msg += '• 露營：' + bc.camp + ' 件\n';
+msg += '• 冷凍：' + bc.frozen + ' 件\n';
+msg += '• 冷藏：' + bc.chilled + ' 件\n';
+msg += '• 常溫：' + bc.ambient + ' 件\n';
+var tierParts = Object.keys(bc.tiers).map(function (k) {
+return k.indexOf('追加:') === 0? k: k + '×' + bc.tiers[k];
+});
+if (tierParts.length) msg += ' └ 明細：' + tierParts.join('、') + '\n';
+msg += '' + family.count + ' 件（' + money(family.amt) + '）\n';
+Object.keys(otherLines).forEach(function (label) {
+var o = otherLines[label];
+msg += '' + o.count + ' 件' + (o.amt? '（' + money(o.amt) + '）': '') + '\n';
+});
+if (dayunClients.length) {
+msg += '━━━━━━━━━━━━━━\n';
+msg += '🚛 大榮貨運：' + dayunClients.length + ' 家廠商 / ' + dayun.count + ' 件（' + money(dayun.amt) + '）\n';
+dayunClients.forEach(function (c) {
+msg += '• ' + c.name + '：' + c.count + ' 件 (' + money(c.amt) + ')\n';
+});
+}
+if (groupLines.length) {
+msg += '━━━━━━━━━━━━━━\n';
+msg += '🤝 團購出貨狀況：\n';
+groupLines.forEach(function (g) {
+msg += '▪️' + g.leader + ' ' + g.shortage + ' ' + g.payment + ' (' + g.delivery + ')\n';
+});
+}
+msg += '━━━━━━━━━━━━━━\n';
+msg += '🦐 每日浮動進貨成本：' + money(purchaseAmt) + '\n';
+if (maleW > 0 || mixW > 0 || prawnAmt!== 0) {
+msg += '• 泰國蝦：公蝦 ' + (Math.round(maleW * 10) / 10) + '斤 / 綜合 ' +
+(Math.round(mixW * 10) / 10) + '斤（' + money(prawnAmt) + '）\n';
+if (prawnOtherAmt!== 0) msg += ' 折讓／手收／特殊加減：' +
+(prawnOtherAmt > 0? '+': '-') + money(Math.abs(prawnOtherAmt)) + '\n';
+}
+Object.keys(genericItems).forEach(function (item) {
+genericItems[item].forEach(function (p) {
+msg += '• ' + item + (p.spec? '(' + p.spec + ')': '') + '：' + (p.qty || 0) +
+' × ' + money(p.unitPrice || 0) + '（' + money(p.totalAmt) + '）\n';
+});
+});
+if (!prawns.length) msg += '• 今日無進貨紀錄\n';
+msg += '======\n';
+msg += '⚠️ 目前缺貨追蹤：\n';
+var openShortages = appState.shortages || [];
+if (openShortages.length) {
+openShortages.forEach(function (x) { msg += x.name + '（' + x.status + '）\n';});
+} else {
+msg += '目前無缺貨\n';
+}
+// 付款人小計（運費/進貨分開；只有員工名單內的人才標「代墊」）
 function payerLine(rows, title) {
 var m = {};
 rows.forEach(function (r) {
@@ -1662,12 +2066,12 @@ if (!keys.length) return '';
 keys.sort(function (a, b) { return m[b] - m[a];});
 var staff = (appState.config && appState.config.staffList) || [];
 return title + keys.map(function (k) {
-var isStaff = k !== '公司零用金' && staff.indexOf(k) >= 0;
-return k + (isStaff ? '代墊' : '') + ' ' + money(m[k]);
+var isStaff = k!== '公司零用金' && k!== '月結/平台扣款' && staff.indexOf(k) >= 0;
+return k + (isStaff? '代墊': '') + ' ' + money(m[k]);
 }).join('｜') + '\n';
 }
 var shipPay = payerLine(ships, '💵 運費付款明細：');
-var prawnPay = payerLine(prawns, '🦐 蝦款付款明細：');
+var prawnPay = payerLine(prawns, '🦐 進貨付款明細：');
 if (shipPay || prawnPay) {
 msg += '━━━━━━━━━━━━━━\n' + shipPay + prawnPay;
 }
@@ -1675,7 +2079,7 @@ var handlerList = Object.keys(handlers);
 if (handlerList.length > 0) {
 msg += '━━━━━━━━━━━━━━\n✍️ 填表/經手：' + handlerList.join('、');
 }
-
+msg = msg.replace(/\n+$/, '');
 document.getElementById('linePreviewMsg').innerText = msg;
 document.getElementById('lineShareBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(msg);
 }
@@ -1986,6 +2390,8 @@ pctChange(t.blackCatAmt, prev.blackCatAmt || 0) + '</div></div>' +
 '<div class="kpi-sub">平均日銷 ' +
 (Math.round(((t.maleWeight + t.mixWeight) / recDays) * 10) / 10) + ' 斤<br>' +
 pctChange(t.maleWeight + t.mixWeight, (prev.maleWeight || 0) + (prev.mixWeight || 0)) + '</div></div>' +
+'<div class="kpi-item" data-topic="prawn"><div class="big-num">' + money(t.purchaseAmt || 0) + '</div><div>進貨總成本</div>' +
+'<div class="kpi-sub">' + pctChange(t.purchaseAmt || 0, prev.purchaseAmt || 0) + '</div></div>' +
 '<div class="kpi-item" data-topic="prawn"><div class="big-num">' + money(t.prawnAmt) + '</div><div>泰國蝦金額</div>' +
 '<div class="kpi-sub">' + pctChange(t.prawnAmt, prev.prawnAmt || 0) + '</div></div>';
 
@@ -2146,11 +2552,11 @@ applyTrendTopic();
 function trendCsvText() {
 var res = appState.trendData;
 if (!res) return '';
-var lines = ['日期,星期,檔期,總件數,露營件數,黑貓金額,公蝦斤,綜合斤,泰國蝦總金額'];
+var lines = ['日期,星期,檔期,總件數,露營件數,黑貓金額,全家件數,公蝦斤,綜合斤,泰國蝦總金額,進貨總成本'];
 res.daily.forEach(function (d) {
 lines.push([d.date, d.weekday, d.holiday || '', d.totalCount,
-d.campingCount || 0, d.blackCatAmt, d.maleWeight, d.mixWeight,
-d.prawnAmt || 0].join(','));
+d.campingCount || 0, d.blackCatAmt, d.familyCount || 0, d.maleWeight, d.mixWeight,
+d.prawnAmt || 0, d.purchaseAmt || 0].join(','));
 });
 return lines.join('\n');
 }
@@ -2166,7 +2572,7 @@ var prompt = [
 '你是一位海鮮批發備貨顧問，熟悉台灣宅配出貨與泰國蝦叫貨節奏。',
 '以下是我們 ' + res.startDate + ' ～ ' + res.endDate + ' 的每日數據（CSV）：',
 '欄位說明：總件數=當日全部出貨件數，露營件數=其中露營部門件數，黑貓金額=黑貓運費，',
-'公蝦斤/綜合斤=泰國蝦叫貨量，泰國蝦總金額=蝦款。週一、週三常態無泰國蝦（休市），',
+'公蝦斤/綜合斤=泰國蝦叫貨量，泰國蝦總金額=蝦款，進貨總成本含鮮蚵/冰鮮魚，全家件數為超商寄件。週一、週三常態無泰國蝦（休市），',
 '檔期欄位標示平常日/連假前/節日等；空白或 0 的日子可能是未營業或未紀錄，請勿直接當需求為 0。',
 '',
 '請依「星期別規律、檔期差異、近期趨勢」三個角度，預測下週（週一到週日）每一天：',
