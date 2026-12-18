@@ -204,7 +204,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.1.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.2.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -358,12 +358,6 @@
       <input type="number" step="0.1" inputmode="decimal" id="maleWeight" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
     <div class="input-row"><label>綜合蝦重量 (斤) × <span id="lblMixPrice">300</span> 元</label>
       <input type="number" step="0.1" inputmode="decimal" id="mixWeight" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
-    <div class="input-row" style="margin-bottom:0"><label>折讓／手收／特殊加減（不含大榮宅配）(元，選填)</label>
-      <div class="sign-toggle" id="prawnSignToggle">
-        <button class="pill selected" onclick="setPrawnSign(1,this)">＋ 加項</button>
-        <button class="pill" onclick="setPrawnSign(-1,this)">－ 扣項</button>
-      </div>
-      <input type="number" inputmode="numeric" id="prawnOtherAmt" class="form-control" placeholder="只打正數；若打負號會自動切成扣項" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" onkeydown="prawnOtherKeydown(event)" oninput="handlePrawnOtherInput(this)"></div>
   </div>
   <div class="card hidden" id="genericItemBox">
     <div class="card-title"><span id="genericItemTitle">鮮蚵</span>進貨</div>
@@ -373,6 +367,14 @@
       <input type="number" step="0.1" inputmode="decimal" id="genericQty" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
     <div class="input-row" style="margin-bottom:0"><label>當日單價（元）</label>
       <input type="number" inputmode="decimal" id="genericUnitPrice" class="form-control" placeholder="0" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcPrawnPreview()"></div>
+  </div>
+  <div class="card" id="prawnOtherBox">
+    <div class="input-row" style="margin-bottom:0"><label>折讓／手收／特殊加減（不含大榮宅配）(元，選填，三種品項共用)</label>
+      <div class="sign-toggle" id="prawnSignToggle">
+        <button class="pill selected" onclick="setPrawnSign(1,this)">＋ 加項</button>
+        <button class="pill" onclick="setPrawnSign(-1,this)">－ 扣項</button>
+      </div>
+      <input type="number" inputmode="numeric" id="prawnOtherAmt" class="form-control" placeholder="只打正數；若打負號會自動切成扣項" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" onkeydown="prawnOtherKeydown(event)" oninput="handlePrawnOtherInput(this)"></div>
   </div>
   <div class="card">
     <div class="card-title">2. 填單人與付款人</div>
@@ -427,6 +429,7 @@
         <button class="pill" onclick="selectTrendPreset('last7',this)">近 7 天</button>
         <button class="pill selected" onclick="selectTrendPreset('thisMonth',this)">本月</button>
         <button class="pill" onclick="selectTrendPreset('lastMonth',this)">上月</button>
+        <button class="pill" onclick="selectTrendPreset('last90',this)">近 90 天</button>
         <button class="pill" onclick="selectTrendPreset('custom',this)">📅 自訂區間</button>
       </div>
       <div id="customRangeBox" class="custom-range hidden">
@@ -959,6 +962,11 @@ appState.shipForm[field] = val;
 if (field === 'channel') updateTempZoneVisibility();
 calcShipPreview();
 }
+// 溫層防呆：舊紀錄/露營單溫層可能是 '-' 或空白，編輯載入與送出一律歸冷凍，
+// 避免切回官網/蝦皮送出變成無溫層（後端寫入另有同樣防呆）。
+function normalizeTempZone(tz) {
+return ['冷凍', '冷藏', '常溫'].indexOf(tz) >= 0 ? tz : '冷凍';
+}
 // 來源選露營時隱藏溫層排（露營獨立計算，免選溫層）；切回官網/蝦皮恢復，
 // 溫層先前選擇保留在 appState.shipForm.tempZone 不清除。
 function updateTempZoneVisibility() {
@@ -971,6 +979,14 @@ if (note) note.classList.toggle('hidden', !isCamp);
 
 function selectMethod(method, btn) {
 selectSingle('method', method, btn);
+// 全家/大榮/團購不分來源：手動切換時來源固定「其他」並隱藏來源列，少一次無意義選擇。
+// 趨勢/日報通路口徑本就以配送方式歸類（全家獨立、大榮/團購併方式本體），不受影響；
+// 編輯舊紀錄走 editShip 直接載入原來源（不經此函式），舊露營大榮/團購單還原不被洗掉。
+if (['全家', '大榮貨運', '團購'].indexOf(method) >= 0) {
+appState.shipForm.channel = '其他';
+setPillSelected('channelPills', '其他');
+updateTempZoneVisibility();
+}
 updateMethodBoxes(method);
 calcShipPreview();
 }
@@ -979,7 +995,10 @@ document.getElementById('blackCatBox').classList.toggle('hidden', method !== '�
 document.getElementById('familyBox').classList.toggle('hidden', method !== '全家');
 document.getElementById('clientsBox').classList.toggle('hidden', method !== '大榮貨運');
 document.getElementById('groupsBox').classList.toggle('hidden', method !== '團購');
-// 親送（與舊紀錄其他方式）用件數/金額框；來源所有方式都可選
+// 來源列只有黑貓宅配與親送顯示（官網/蝦皮/露營/其他）；全家/大榮/團購隱藏
+var channelBox = document.getElementById('channelBox');
+if (channelBox) channelBox.classList.toggle('hidden', ['黑貓宅配', '親送'].indexOf(method) < 0);
+// 親送（與舊紀錄其他方式）用件數/金額框
 var useOther = ['黑貓宅配', '全家', '大榮貨運', '團購'].indexOf(method) < 0;
 document.getElementById('otherMethodBox').classList.toggle('hidden', !useOther);
 if (useOther) document.getElementById('otherMethodTitle').innerText = method;
@@ -1200,7 +1219,7 @@ var f = appState.shipForm;
 var parts = [];
 parts.push(f.batch || '未選批次');
 parts.push(f.method === '黑貓宅配'
-? '黑貓(' + f.channel + (f.channel === '露營' ? '' : '/' + (f.tempZone || '冷凍')) + ')'
+? '黑貓(' + f.channel + (f.channel === '露營' ? '' : '/' + normalizeTempZone(f.tempZone)) + ')'
 : (f.channel === '露營' ? f.method + '(露營)' : f.method));
 var detail = [];
 if (f.method === '黑貓宅配') {
@@ -1324,7 +1343,7 @@ appState.editingShipId = id;
 appState.shipForm.batch = s.batch || '';
 appState.shipForm.method = s.method;
 appState.shipForm.channel = (!s.channel || s.channel === '-') ? '官網/蝦皮' : s.channel;
-appState.shipForm.tempZone = s.tempZone || '冷凍';
+appState.shipForm.tempZone = normalizeTempZone(s.tempZone);
 appState.shipForm.handler = s.handler;
 appState.shipForm.payer = s.payer;
 appState.shipForm.tierCounts = {};
@@ -1417,10 +1436,38 @@ switchTab('ship', document.querySelectorAll('.tab-btn')[0]);
 window.scrollTo(0, 0);
 }
 
+// 大榮逐列驗證：有客戶名或運費卻沒件數（0件/$800 異常明細）攔截；完全空白列忽略
+function validateClientRows() {
+var err = '';
+document.querySelectorAll('#clientRowsContainer .client-row').forEach(function (row) {
+if (err) return;
+var name = row.querySelector('.cl-name').value.trim();
+var count = Math.round(Number(row.querySelector('.cl-count').value || 0));
+var amt = Math.round(Number(row.querySelector('.cl-amt').value || 0));
+if ((name || amt !== 0) && count <= 0) err = '請補填客戶件數' + (name ? '（' + name + '）' : '') + '！';
+else if (!name && count > 0) err = '請補填收貨對象！';
+});
+return err;
+}
+// 團購逐列驗證：有團主時件數/金額皆空允許（純記貨況收款）；有件數/金額卻沒團主攔截
+function validateGroupRows() {
+var err = '';
+document.querySelectorAll('#groupRowsContainer .group-row').forEach(function (row) {
+if (err) return;
+var leader = row.querySelector('.gr-leader').value.trim();
+var count = Math.round(Number(row.querySelector('.gr-count').value || 0));
+var amt = Math.round(Number(row.querySelector('.gr-amt').value || 0));
+if (!leader && (count > 0 || amt !== 0)) err = '請補填團主！';
+});
+return err;
+}
 function submitShipping() {
 if (!appState.shipForm.batch) { showToast('請點選「出貨批次」（第1批/第2批/第3批/追加）！', 'warn'); return; }
 if (!appState.shipForm.handler) { showToast('請點選「經手人 / 填表人」！', 'warn'); return; }
 if (!appState.shipForm.payer) { showToast('請點選「付款人」（誰付錢給貨運行）！', 'warn'); return; }
+var rowErr = appState.shipForm.method === '大榮貨運' ? validateClientRows()
+: (appState.shipForm.method === '團購' ? validateGroupRows() : '');
+if (rowErr) { showToast(rowErr, 'warn'); return; }
 if (Number(document.getElementById('shipPreviewCount').innerText || 0) <= 0 &&
 !(appState.shipForm.method === '團購' && getGroupsFromDOM().length)) {
 showToast('件數不可為 0，請先輸入出貨件數！', 'warn'); return;
@@ -1437,7 +1484,7 @@ holiday: getGlobalHoliday(),
 batch: appState.shipForm.batch,
 method: appState.shipForm.method,
 channel: appState.shipForm.channel,
-tempZone: appState.shipForm.tempZone || '冷凍',
+tempZone: normalizeTempZone(appState.shipForm.tempZone),
 clients: getClientsFromDOM(),
 groups: getGroupsFromDOM(),
 tierCounts: appState.shipForm.tierCounts,
@@ -2065,16 +2112,17 @@ copyTextWithFallback(text, '✅ 已複製戰報文字！可以直接到 LINE 群
 
 // ---------- 趨勢 ----------
 // 預設區間：本月（1 號～今天，老闆看月結）；蝦歷史在 9-11 月時本月蝦圖為 0 屬正常，
-// 可切上月或自訂區間回看。快捷：近7天｜本月｜上月｜自訂（月份箭頭選整月或自訂起訖）。
+// 可切上月或自訂區間回看。快捷：近7天｜本月｜上月｜近90天（季趨勢）｜自訂（月份箭頭選整月或自訂起訖）；不做年度統計（年度總表用試算表樞紐）。
 function trendRangeForMode(mode) {
 var today = todayStrLocal();
 var now = parseDateLocal(today);
 if (mode === 'last7') return { start: addDaysStr(today, -6), end: today };
+if (mode === 'last90') return { start: addDaysStr(today, -89), end: today };
 if (mode === 'lastMonth') return monthRangeStr(now.getFullYear(), now.getMonth() - 1, false);
 return monthRangeStr(now.getFullYear(), now.getMonth(), true); // thisMonth
 }
 function setTrendPillsSelected(mode) {
-var map = { last7: 0, thisMonth: 1, lastMonth: 2, custom: 3 };
+var map = { last7: 0, thisMonth: 1, lastMonth: 2, last90: 3, custom: 4 };
 document.querySelectorAll('#trendPresetPills .pill').forEach(function (b, i) {
 b.classList.toggle('selected', i === map[mode]);
 });
