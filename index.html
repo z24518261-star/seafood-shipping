@@ -178,6 +178,32 @@
 .readout-bar{background:#f1f5f9;border-radius:9px;padding:8px 10px;font-size:13px;font-weight:700;color:#334155;margin-bottom:8px;min-height:36px;display:flex;align-items:center}
 .badge{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:800;white-space:nowrap}
 .badge.unpaid{background:#fee2e2;color:#b91c1c}.badge.shortage{background:#fef3c7;color:#b45309}.badge.ok{background:#e7f4ec;color:#5b8a72}
+
+/* 黑貓費率改版：主區大按鈕＋快速膠囊＋外島/特殊收合抽屜 */
+.bc-sec-title{font-size:13px;font-weight:700;color:var(--muted);margin:10px 0 6px}
+.bc-main-grid{grid-template-columns:repeat(3,1fr);gap:8px}
+.bc-main-grid.cols4{grid-template-columns:repeat(4,1fr)}
+.bc-main-grid .tier-box{padding:8px 4px}
+.bc-main-grid .tier-label{font-size:13px;text-align:center;line-height:1.35}
+.bc-main-grid .tier-label b{display:block;font-size:16px;color:var(--primary)}
+.bc-main-grid .stepper{gap:4px}
+.bc-main-grid .step-btn{width:30px;height:34px;font-size:18px;flex:0 0 auto}
+.bc-main-grid .step-input{width:38px;min-width:0;padding:5px 0}
+.bc-capsules{display:flex;flex-wrap:wrap;gap:6px}
+.bc-capsule{flex:1;white-space:nowrap;padding:10px 4px;border-radius:10px;border:1px solid #f2c14e;background:#fff8e1;color:#7a4a00;font-size:13px;font-weight:700;cursor:pointer}
+.bc-capsule:active{background:#ffecb3}
+.bc-capsule .bc-badge{background:#f9ab00;color:#3e2723}
+.bc-sel-line{display:flex;align-items:center;gap:6px;margin-top:6px;background:#fff8e1;border:1px solid #f2c14e;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:700}
+.bc-sel-line .bc-sel-label{flex:1;min-width:0}
+.bc-sel-line .step-btn{width:30px;height:32px;font-size:17px}
+.bc-sel-line .step-input{width:40px;padding:4px 0}
+.bc-sel-line .btn-del{padding:6px 9px}
+.bc-drawer{margin-top:12px;border-top:1px dashed var(--border);padding-top:10px}
+.bc-drawer-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#f8f9fa;border:1px solid var(--border);border-radius:10px;padding:11px 12px;font-size:14px;font-weight:700;color:var(--text);cursor:pointer;text-align:left}
+.bc-badge{background:var(--primary);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap}
+.bc-check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:10px 0 4px;cursor:pointer}
+.bc-check input{width:20px;height:20px}
+.bc-other-note{font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
 </style>
 </head>
 <body>
@@ -293,14 +319,32 @@
       </div>
     </div>
     <div id="campTempNote" class="camp-temp-note hidden" style="margin-bottom:10px">🏕️ 露營訂單將獨立計算，免選溫層</div>
-    <div id="tierGrid" class="tier-grid"></div>
-    <div style="margin-top:12px;border-top:1px dashed var(--border);padding-top:10px">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-        <span style="font-size:13px;font-weight:600;color:var(--muted)">特殊 / 追加運費（如 240、340）</span>
-        <button class="btn-small" onclick="addExtraRow()">＋ 新增一筆</button>
+    <div id="bcMainTitle" class="bc-sec-title">本島冷凍（最常用）</div>
+    <div id="tierGrid" class="tier-grid bc-main-grid"></div>
+    <div>
+      <div id="bcFastTitle" class="bc-sec-title">⚡ 快速到店（+$30）點一下 +1 件</div>
+      <div id="bcFastCapsules" class="bc-capsules"></div>
+      <div id="bcFastSelected"></div>
+    </div>
+    <div class="bc-drawer">
+      <button type="button" class="bc-drawer-head" id="bcIslandHead" onclick="toggleBcDrawer('island')"></button>
+      <div id="bcIslandBody" class="hidden">
+        <label class="bc-check"><input type="checkbox" id="bcIslandFastChk" onchange="onIslandFastToggle(this)"> 外島快速到店 <span id="bcIslandFastAdd">(+$30)</span></label>
+        <div id="bcIslandGrid" class="tier-grid bc-main-grid"></div>
+        <div id="bcIslandOther"></div>
       </div>
-      <div id="extraRowsContainer"></div>
-      <div id="extraParseWarn" class="extra-parse-warn hidden"></div>
+    </div>
+    <div class="bc-drawer">
+      <button type="button" class="bc-drawer-head" id="bcSpecialHead" onclick="toggleBcDrawer('special')"></button>
+      <div id="bcSpecialBody" class="hidden">
+        <div id="bcLegacyRows"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 6px">
+          <span style="font-size:13px;font-weight:600;color:var(--muted)">自行輸入單價 × 件數</span>
+          <button class="btn-small" onclick="addExtraRow()">＋ 新增一筆</button>
+        </div>
+        <div id="extraRowsContainer"></div>
+        <div id="extraParseWarn" class="extra-parse-warn hidden"></div>
+      </div>
     </div>
   </div>
 
@@ -506,7 +550,7 @@
 var appState = {
 config: null, dateStr: '', weekdayStr: '', shippingRows: [], prawnRows: [],
 trendDays: 7, trendLoadedFor: '', trendMode: 'thisMonth', trendStart: '', trendEnd: '', trendView: 'overview', shipAgg: 'day', freightMode: 'total', trendMonthCursor: '',
-shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {}},
+shipForm: { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {}, bc: {}, legacyTierCounts: {}, bcIslandFast: false, bcOpen: { island: false, special: false }},
 prawnForm: { handler: '', payer: '', item: '泰國蝦'},
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
 prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
@@ -523,6 +567,7 @@ document.addEventListener(eventName, resetAdminIdleTimer, { passive: true });
 });
 document.addEventListener('visibilitychange', onVisibilityChange);
 applyTrendView(); // 趨勢預設營運總覽，資料載入前先歸位不閃現全部卡片
+renderBlackCat(); // 黑貓費率區先以預設冷凍渲染，config 到達後再重繪
 setShareLock(true);
 // 第二次開啟先顯示今天的快取秒開畫面，背景再抓最新資料更新；
 // 快取只供顯示，分享鈕鎖定到背景同步完成，避免分享到過期戰報。
@@ -912,21 +957,7 @@ function renderConfigUI() {
 var cfg = appState.config;
 if (!cfg) return;
 
-var tierGrid = document.getElementById('tierGrid');
-tierGrid.innerHTML = '';
-cfg.blackCatTiers.forEach(function (t) {
-if (appState.shipForm.tierCounts[t.price] == null) appState.shipForm.tierCounts[t.price] = 0;
-var box = document.createElement('div');
-box.className = 'tier-box';
-box.innerHTML =
-'<div class="tier-label">' + esc(tierLabel(t)) + '</div>' +
-'<div class="stepper">' +
-'<button class="step-btn" onclick="stepTier(' + t.price + ',-1)">-</button>' +
- '<input type="number" inputmode="numeric" class="step-input" id="tier_' + t.price + '" value="' +
-Number(appState.shipForm.tierCounts[t.price] || 0) + '" min="0" onfocus="this.select()" onblur="normalizeTierInput(' + t.price + ',this)" oninput="inputTier(' + t.price + ',this.value)">' +
-'<button class="step-btn" onclick="stepTier(' + t.price + ',1)">+</button></div>';
-tierGrid.appendChild(box);
-});
+renderBlackCat(); // 黑貓區依溫層連動渲染（主區/快速/外島/特殊），計數保留在 shipForm.bc
 
 if (appState.shipForm.handler && cfg.staffList.indexOf(appState.shipForm.handler) < 0) appState.shipForm.handler = '';
 if (appState.prawnForm.handler && cfg.staffList.indexOf(appState.prawnForm.handler) < 0) appState.prawnForm.handler = '';
@@ -987,6 +1018,7 @@ btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.r
 btn.classList.add('selected');
 appState.shipForm[field] = val;
 if (field === 'channel') updateTempZoneVisibility();
+if (field === 'tempZone') onTempZoneChange(val);
 calcShipPreview();
 }
 // 溫層防呆：舊紀錄/露營單溫層可能是 '-' 或空白，編輯載入與送出一律歸冷凍，
@@ -1130,30 +1162,329 @@ else if (method === '親送') label.innerText = '無運費可不填（預設 $0�
 else label.innerText = '運費 / 金額（元）';
 }
 
-function stepTier(price, delta) {
-var cur = Number(appState.shipForm.tierCounts[price] || 0) + delta;
-if (cur < 0) cur = 0;
-appState.shipForm.tierCounts[price] = cur;
-document.getElementById('tier_' + price).value = cur;
+// ===== 黑貓費率改版（溫層連動）=====
+// 計數以「類別+尺寸」存（main/fast/island/islandFast × 60/90/120/150），
+// 價格依目前溫層即時換算：冷凍/冷藏共用低溫、常溫另一套。
+// 同一批可同時計一般+快速+外島；送出時屬既有費率欄位的歸 tierCounts、
+// 其餘打包 extras（後端 extras 只收 price/qty、明細寫「240元×1」，不附標籤，
+// 否則編輯還原的嚴格解析會失敗）。
+var BC_RATES = {
+cold: { main: { 60: 155, 90: 210, 120: 270 }, island: { 60: 260, 90: 340, 120: 400 }, fastAdd: 30 },
+room: { main: { 60: 130, 90: 170, 120: 210, 150: 250 }, island: { 60: 220, 90: 280, 120: 320, 150: 360 }, fastAdd: 20 }
+};
+var BC_CATS = ['main', 'fast', 'island', 'islandFast'];
+var BC_SIZES = [60, 90, 120, 150];
+function bcGroup() { return normalizeTempZone(appState.shipForm.tempZone) === '常溫' ? 'room' : 'cold'; }
+function bcSizes(group) {
+return Object.keys(BC_RATES[group].main).map(Number).sort(function (a, b) { return a - b; });
+}
+function bcPrice(cat, size, group) {
+var r = BC_RATES[group || bcGroup()];
+var base = (cat === 'main' || cat === 'fast') ? r.main[size] : r.island[size];
+if (base == null) return null;
+return base + ((cat === 'fast' || cat === 'islandFast') ? r.fastAdd : 0);
+}
+function bcLabel(cat, size) {
+if (cat === 'main') return size + 'cm';
+if (cat === 'fast') return size + 'cm快速';
+if (cat === 'island') return '外島' + size + 'cm';
+return '外島' + size + 'cm快速';
+}
+function ensureBcState() {
+var f = appState.shipForm;
+if (!f.bc) f.bc = {};
+if (!f.legacyTierCounts) f.legacyTierCounts = {};
+if (!f.bcOpen) f.bcOpen = { island: false, special: false };
+if (f.bcIslandFast == null) f.bcIslandFast = false;
+return f;
+}
+function bcQty(cat, size) { return Number(ensureBcState().bc[cat + '_' + size] || 0); }
+function setBcQty(cat, size, qty) {
+ensureBcState().bc[cat + '_' + size] = Math.max(0, Math.round(Number(qty || 0)));
+}
+function bcCatCount(cat) {
+var n = 0;
+BC_SIZES.forEach(function (size) { n += bcQty(cat, size); });
+return n;
+}
+function bcItems() {
+var items = [];
+BC_CATS.forEach(function (cat) {
+BC_SIZES.forEach(function (size) {
+var qty = bcQty(cat, size);
+if (qty <= 0) return;
+var price = bcPrice(cat, size);
+// 低溫無 150cm：正常路徑切溫層時已移特殊區；若仍存在以常溫價計，絕不遺失
+if (price == null) price = bcPrice(cat, size, 'room');
+items.push({ cat: cat, size: size, qty: qty, price: price, label: bcLabel(cat, size) });
+});
+});
+return items;
+}
+function bcLegacyItems() {
+var f = ensureBcState(), items = [];
+Object.keys(f.legacyTierCounts).forEach(function (price) {
+var qty = Number(f.legacyTierCounts[price] || 0);
+if (qty > 0) items.push({ price: Number(price), qty: qty });
+});
+return items.sort(function (a, b) { return a.price - b.price; });
+}
+function bcSpecialCount() {
+var n = 0;
+bcLegacyItems().forEach(function (it) { n += it.qty; });
+getExtrasFromDOM().forEach(function (ex) { n += ex.qty; });
+if (appState.editExtraPreserved) n += Number(appState.editExtraPreserved.count || 0);
+return n;
+}
+function bcTotals() {
+var count = 0, amt = 0;
+bcItems().forEach(function (it) { count += it.qty; amt += it.qty * it.price; });
+bcLegacyItems().forEach(function (it) { count += it.qty; amt += it.qty * it.price; });
+getExtrasFromDOM().forEach(function (ex) { count += ex.qty; amt += ex.price * ex.qty; });
+if (appState.editExtraPreserved) {
+count += Number(appState.editExtraPreserved.count || 0);
+amt += Number(appState.editExtraPreserved.amt || 0);
+}
+return { count: count, amt: amt };
+}
+function bcBoxHtml(cat, size) {
+var price = bcPrice(cat, size);
+return '<div class="tier-box"><div class="tier-label">' + size + 'cm<b>$' + price + '</b></div>' +
+'<div class="stepper"><button class="step-btn" onclick="stepBc(\'' + cat + '\',' + size + ',-1)">-</button>' +
+'<input type="number" inputmode="numeric" class="step-input" id="bc_' + cat + '_' + size + '" value="' + bcQty(cat, size) +
+'" min="0" onfocus="this.select()" onblur="normalizeBcInput(\'' + cat + '\',' + size + ',this)" oninput="inputBc(\'' + cat + '\',' + size + ',this.value)">' +
+'<button class="step-btn" onclick="stepBc(\'' + cat + '\',' + size + ',1)">+</button></div></div>';
+}
+function bcSelLineHtml(cat, size) {
+var price = bcPrice(cat, size);
+if (price == null) price = bcPrice(cat, size, 'room');
+return '<div class="bc-sel-line"><span class="bc-sel-label">' + bcLabel(cat, size) + ' $' + price + '</span>' +
+'<button class="step-btn" onclick="stepBc(\'' + cat + '\',' + size + ',-1)">-</button>' +
+'<input type="number" inputmode="numeric" class="step-input" value="' + bcQty(cat, size) +
+'" min="0" onfocus="this.select()" onblur="normalizeBcInput(\'' + cat + '\',' + size + ',this)" oninput="inputBc(\'' + cat + '\',' + size + ',this.value)">' +
+'<button class="step-btn" onclick="stepBc(\'' + cat + '\',' + size + ',1)">+</button>' +
+'<button class="btn-del" aria-label="刪除這一項" onclick="clearBc(\'' + cat + '\',' + size + ')">✕</button></div>';
+}
+function renderBlackCat() {
+var f = ensureBcState();
+var group = bcGroup(), sizes = bcSizes(group);
+var tempLabel = normalizeTempZone(f.tempZone);
+var mainTitle = document.getElementById('bcMainTitle');
+if (!mainTitle) return;
+mainTitle.innerText = '本島' + tempLabel + '（最常用）';
+var grid = document.getElementById('tierGrid');
+grid.className = 'tier-grid bc-main-grid' + (sizes.length === 4 ? ' cols4' : '');
+grid.innerHTML = sizes.map(function (size) { return bcBoxHtml('main', size); }).join('');
+document.getElementById('bcFastTitle').innerText =
+'⚡ 快速到店（+$' + BC_RATES[group].fastAdd + '）點一下 +1 件';
+document.getElementById('bcFastCapsules').innerHTML = sizes.map(function (size) {
+var q = bcQty('fast', size);
+return '<button type="button" class="bc-capsule" onclick="stepBc(\'fast\',' + size + ',1)">+ ' + size + 'cm $' +
+bcPrice('fast', size) + (q > 0 ? ' <span class="bc-badge">×' + q + '</span>' : '') + '</button>';
+}).join('');
+document.getElementById('bcFastSelected').innerHTML = BC_SIZES.filter(function (size) {
+return bcQty('fast', size) > 0;
+}).map(function (size) { return bcSelLineHtml('fast', size); }).join('');
+var chk = document.getElementById('bcIslandFastChk');
+chk.checked = !!f.bcIslandFast;
+document.getElementById('bcIslandFastAdd').innerText = '(+$' + BC_RATES[group].fastAdd + ')';
+var islandCat = f.bcIslandFast ? 'islandFast' : 'island';
+var otherCat = f.bcIslandFast ? 'island' : 'islandFast';
+var igrid = document.getElementById('bcIslandGrid');
+igrid.className = 'tier-grid bc-main-grid' + (sizes.length === 4 ? ' cols4' : '');
+igrid.innerHTML = sizes.map(function (size) { return bcBoxHtml(islandCat, size); }).join('');
+var otherSizes = BC_SIZES.filter(function (size) { return bcQty(otherCat, size) > 0; });
+document.getElementById('bcIslandOther').innerHTML = otherSizes.length
+? '<div class="bc-other-note">另一區（' + (otherCat === 'islandFast' ? '外島快速' : '外島一般') + '）仍有件數，一併計入：</div>' +
+otherSizes.map(function (size) { return bcSelLineHtml(otherCat, size); }).join('')
+: '';
+document.getElementById('bcLegacyRows').innerHTML = bcLegacyItems().map(function (it) {
+return '<div class="bc-sel-line"><span class="bc-sel-label">舊費率 $' + it.price + '（原欄位保留）</span>' +
+'<button class="step-btn" onclick="stepLegacy(' + it.price + ',-1)">-</button>' +
+'<input type="number" inputmode="numeric" class="step-input" value="' + it.qty +
+'" min="0" onfocus="this.select()" oninput="inputLegacy(' + it.price + ',this.value)">' +
+'<button class="step-btn" onclick="stepLegacy(' + it.price + ',1)">+</button>' +
+'<button class="btn-del" aria-label="刪除這一項" onclick="clearLegacy(' + it.price + ')">✕</button></div>';
+}).join('');
+updateBcHeads();
+}
+function updateBcHeads() {
+var f = ensureBcState();
+var islandHead = document.getElementById('bcIslandHead');
+if (!islandHead) return;
+var group = bcGroup(), sizes = bcSizes(group);
+var islandCount = bcCatCount('island') + bcCatCount('islandFast');
+var islandOpen = !!f.bcOpen.island || islandCount > 0;
+var prices = sizes.map(function (size) {
+return bcPrice(f.bcIslandFast ? 'islandFast' : 'island', size);
+}).join(' / ');
+islandHead.innerHTML = '<span>' + (islandOpen ? '▾' : '▸') + ' 🏝️ 外島' + normalizeTempZone(f.tempZone) +
+'（' + prices + '）</span>' + (islandCount > 0 ? '<span class="bc-badge">已點 ' + islandCount + ' 件</span>' : '');
+document.getElementById('bcIslandBody').classList.toggle('hidden', !islandOpen);
+var specialCount = bcSpecialCount();
+var specialOpen = !!f.bcOpen.special || specialCount > 0 ||
+document.querySelectorAll('#extraRowsContainer .extra-row').length > 0;
+document.getElementById('bcSpecialHead').innerHTML = '<span>' + (specialOpen ? '▾' : '▸') +
+' 💰 其他特殊 / 自行輸入運費</span>' +
+(specialCount > 0 ? '<span class="bc-badge">已點 ' + specialCount + ' 件</span>' : '');
+document.getElementById('bcSpecialBody').classList.toggle('hidden', !specialOpen);
+}
+function toggleBcDrawer(name) {
+var f = ensureBcState();
+if (name === 'island' && bcCatCount('island') + bcCatCount('islandFast') > 0) return; // 有件數保持展開
+if (name === 'special' && (bcSpecialCount() > 0 ||
+document.querySelectorAll('#extraRowsContainer .extra-row').length > 0)) return;
+f.bcOpen[name] = !f.bcOpen[name];
+updateBcHeads();
+}
+function onIslandFastToggle(chk) {
+ensureBcState().bcIslandFast = chk.checked;
+renderBlackCat();
 calcShipPreview();
 }
-function inputTier(price, val) {
-appState.shipForm.tierCounts[price] = Math.max(0, Number(val || 0));
+function stepBc(cat, size, delta) {
+setBcQty(cat, size, bcQty(cat, size) + delta);
+renderBlackCat();
 calcShipPreview();
 }
-function normalizeTierInput(price, el) {
+function inputBc(cat, size, val) {
+setBcQty(cat, size, val);
+calcShipPreview(); // 只更新總額/抽屜標示，不重繪避免輸入框失焦
+}
+function normalizeBcInput(cat, size, el) {
 if (String(el.value).trim() === '') el.value = '0';
-inputTier(price, el.value);
+inputBc(cat, size, el.value);
+el.value = bcQty(cat, size);
+}
+function clearBc(cat, size) {
+setBcQty(cat, size, 0);
+renderBlackCat();
+calcShipPreview();
+}
+function stepLegacy(price, delta) {
+var f = ensureBcState();
+f.legacyTierCounts[price] = Math.max(0, Number(f.legacyTierCounts[price] || 0) + delta);
+renderBlackCat();
+calcShipPreview();
+}
+function inputLegacy(price, val) {
+ensureBcState().legacyTierCounts[price] = Math.max(0, Math.round(Number(val || 0)));
+calcShipPreview();
+}
+function clearLegacy(price) {
+ensureBcState().legacyTierCounts[price] = 0;
+renderBlackCat();
+calcShipPreview();
+}
+// 切回低溫時 150cm（常溫專屬規格）移入特殊區以常溫價保留，不遺失件數/金額
+function onTempZoneChange(val) {
+var f = ensureBcState();
+if (val !== '常溫') {
+var moved = [];
+BC_CATS.forEach(function (cat) {
+var qty = bcQty(cat, 150);
+if (qty > 0) {
+moved.push({ price: bcPrice(cat, 150, 'room'), qty: qty });
+setBcQty(cat, 150, 0);
+}
+});
+if (moved.length) {
+moved.forEach(function (m) { addExtraRowWith(m.price, m.qty); });
+f.bcOpen.special = true;
+showToast('150cm 是常溫規格，已移至「其他特殊」以常溫價保留，請確認。', 'info');
+}
+}
+renderBlackCat();
+}
+function addExtraRowWith(price, qty) {
+var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
+for (var i = 0; i < rows.length; i++) {
+if (Number(rows[i].querySelector('.ex-price').value || 0) === price) {
+var qEl = rows[i].querySelector('.ex-qty');
+qEl.value = Number(qEl.value || 0) + qty;
+return;
+}
+}
+addExtraRow();
+var all = document.querySelectorAll('#extraRowsContainer .extra-row');
+var row = all[all.length - 1];
+row.querySelector('.ex-price').value = price;
+row.querySelector('.ex-qty').value = qty;
+}
+// 送出銜接（無痛法）：屬既有黑貓費率欄位的歸 tierCounts，其餘打包 extras
+function buildBlackCatPayload() {
+var configPrices = {};
+var tiers = (appState.config && appState.config.blackCatTiers) || [];
+tiers.forEach(function (t) { configPrices[t.price] = true; });
+if (!tiers.length) [130, 155, 160, 210, 225, 270, 400].forEach(function (p) { configPrices[p] = true; });
+var tierCounts = {}, extrasMap = {};
+Object.keys(configPrices).forEach(function (p) { tierCounts[p] = 0; });
+function addItem(price, qty) {
+if (!(price > 0) || !(qty > 0)) return;
+if (configPrices[price]) tierCounts[price] = Number(tierCounts[price] || 0) + qty;
+else extrasMap[price] = Number(extrasMap[price] || 0) + qty;
+}
+bcItems().forEach(function (it) { addItem(it.price, it.qty); });
+bcLegacyItems().forEach(function (it) { addItem(it.price, it.qty); });
+getExtrasFromDOM().forEach(function (ex) { addItem(ex.price, ex.qty); });
+var extras = Object.keys(extrasMap).map(Number).sort(function (a, b) { return a - b; })
+.map(function (price) { return { price: price, qty: extrasMap[price] }; });
+return { tierCounts: tierCounts, extras: extras };
+}
+// 編輯舊紀錄還原：固定欄位與追加明細依溫層對應回新 UI，
+// 對應不到的（舊費率 160/225、跨溫層金額等）留在特殊區，絕不遺失。
+function restoreBlackCatFromRecord(s) {
+var f = ensureBcState();
+f.bc = {}; f.legacyTierCounts = {}; f.bcIslandFast = false;
+f.bcOpen = { island: false, special: false };
+var group = bcGroup();
+var tierMap = group === 'room'
+? { 130: ['main', 60], 210: ['main', 120], 270: ['fast', 150] }
+: { 155: ['main', 60], 210: ['main', 90], 270: ['main', 120], 400: ['island', 120] };
+[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
+var qty = Number(s['t' + price] || 0);
+if (qty <= 0) return;
+var m = tierMap[price];
+if (m) setBcQty(m[0], m[1], bcQty(m[0], m[1]) + qty);
+else f.legacyTierCounts[price] = Number(f.legacyTierCounts[price] || 0) + qty;
+});
+var knownCount = 0;
+bcItems().forEach(function (it) { knownCount += it.qty; });
+bcLegacyItems().forEach(function (it) { knownCount += it.qty; });
+var parsed = parseExtraDetail(s.extraDetail);
+var parsedMatches = parsed.ok && Math.round(parsed.totalAmt) === Math.round(Number(s.extraAmt || 0));
+if (s.extraDetail && parsedMatches) {
+var priceToItem = {};
+BC_CATS.forEach(function (cat) {
+bcSizes(group).forEach(function (size) { priceToItem[bcPrice(cat, size)] = [cat, size]; });
+});
+parsed.rows.forEach(function (ex) {
+var m = priceToItem[ex.price];
+if (m) setBcQty(m[0], m[1], bcQty(m[0], m[1]) + ex.qty);
+else addExtraRowWith(ex.price, ex.qty);
+});
+} else if (s.extraDetail || Number(s.extraAmt || 0) !== 0) {
+setExtraParseWarning({
+detail: s.extraDetail || '（無明細）',
+amt: Math.round(Number(s.extraAmt || 0)),
+count: Math.max(0, Number(s.totalCount || 0) - knownCount)
+});
+}
+f.bcIslandFast = bcCatCount('islandFast') > 0 && bcCatCount('island') === 0;
+f.bcOpen.island = bcCatCount('island') + bcCatCount('islandFast') > 0;
+f.bcOpen.special = bcLegacyItems().length > 0 ||
+document.querySelectorAll('#extraRowsContainer .extra-row').length > 0 || !!appState.editExtraPreserved;
 }
 function resetBlackCat() {
-if (!appState.config) return;
-appState.config.blackCatTiers.forEach(function (t) {
+var f = ensureBcState();
+f.bc = {}; f.legacyTierCounts = {}; f.bcIslandFast = false;
+f.bcOpen = { island: false, special: false };
+if (appState.config) appState.config.blackCatTiers.forEach(function (t) {
 appState.shipForm.tierCounts[t.price] = 0;
-var el = document.getElementById('tier_' + t.price);
-if (el) el.value = 0;
 });
 document.getElementById('extraRowsContainer').innerHTML = '';
 clearExtraParseWarning();
+renderBlackCat();
 calcShipPreview();
 }
 function addExtraRow() {
@@ -1164,6 +1495,8 @@ div.innerHTML =
 '<input type="number" inputmode="numeric" class="ex-qty" placeholder="件數" value="1" onfocus="this.select()" onblur="normalizeNumericInput(this,true)" oninput="calcShipPreview()">' +
 '<button class="btn-del" onclick="this.parentElement.remove();calcShipPreview()">✕</button>';
 document.getElementById('extraRowsContainer').appendChild(div);
+ensureBcState().bcOpen.special = true;
+updateBcHeads();
 }
 function parseExtraDetail(detail) {
 var raw = String(detail || '').trim();
@@ -1208,15 +1541,9 @@ function calcShipPreview() {
 if (!appState.config) return;
 var count = 0, amt = 0;
 if (appState.shipForm.method === '黑貓宅配') {
-appState.config.blackCatTiers.forEach(function (t) {
-var c = Number(appState.shipForm.tierCounts[t.price] || 0);
-count += c; amt += c * t.price;
-});
-getExtrasFromDOM().forEach(function (ex) { count += ex.qty; amt += ex.price * ex.qty;});
-if (appState.editExtraPreserved) {
-count += Number(appState.editExtraPreserved.count || 0);
-amt += Number(appState.editExtraPreserved.amt || 0);
-}
+var bt = bcTotals();
+count = bt.count; amt = bt.amt;
+updateBcHeads();
 } else if (appState.shipForm.method === '全家') {
 count = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
 amt = count * Number(appState.config.familyPrice || 120);
@@ -1250,11 +1577,9 @@ parts.push(f.method === '黑貓宅配'
 : (f.channel === '露營' ? f.method + '(露營)' : f.method));
 var detail = [];
 if (f.method === '黑貓宅配') {
-appState.config.blackCatTiers.forEach(function (t) {
-var c = Number(f.tierCounts[t.price] || 0);
-if (c > 0) detail.push(t.price + '×' + c);
-});
-getExtrasFromDOM().forEach(function (ex) { detail.push('追加' + ex.price + '×' + ex.qty); });
+bcItems().forEach(function (it) { detail.push(it.label + '$' + it.price + '×' + it.qty); });
+bcLegacyItems().forEach(function (it) { detail.push('舊費率$' + it.price + '×' + it.qty); });
+getExtrasFromDOM().forEach(function (ex) { detail.push('特殊' + ex.price + '×' + ex.qty); });
 if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
 } else if (f.method === '全家') {
 var fc = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
@@ -1307,6 +1632,7 @@ appState.shipForm.method = '黑貓宅配';
 appState.shipForm.channel = '官網/蝦皮';
 appState.shipForm.tempZone = '冷凍';
 setPillSelected('tempZonePills', '❄️ 冷凍');
+renderBlackCat();
 document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
 b.classList.toggle('selected', i === 0);
 });
@@ -1332,7 +1658,7 @@ appState.editingShipId = '';
 document.getElementById('shipEditBanner').classList.add('hidden');
 document.getElementById('shipSubmitBtn').innerText = '送出出貨單';
 if (!clearForm) return;
-appState.shipForm = { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {} };
+appState.shipForm = { batch: '', method: '黑貓宅配', channel: '官網/蝦皮', tempZone: '冷凍', handler: '', payer: '', tierCounts: {}, bc: {}, legacyTierCounts: {}, bcIslandFast: false, bcOpen: { island: false, special: false } };
 if (appState.config) appState.config.blackCatTiers.forEach(function (t) {
 appState.shipForm.tierCounts[t.price] = 0;
 });
@@ -1412,47 +1738,7 @@ document.getElementById('otherAmt').value = s.totalAmt;
 }
 document.getElementById('extraRowsContainer').innerHTML = '';
 clearExtraParseWarning();
-if (isBlackCat) {
-var parsed = parseExtraDetail(s.extraDetail);
-var parsedMatches = parsed.ok && Math.round(parsed.totalAmt) === Math.round(Number(s.extraAmt || 0));
-var knownCount = 0;
-Object.keys(appState.shipForm.tierCounts).forEach(function (price) {
-knownCount += Number(appState.shipForm.tierCounts[price] || 0);
-});
-// 舊固定欄位費率若已不在目前 config，轉成追加列保留，避免改費率後編輯吃掉舊件數。
-[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
-var qty = Number(s['t' + price] || 0);
-if (qty > 0 && !configPrices[price]) {
-addExtraRow();
-var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
-var row = rows[rows.length - 1];
-row.querySelector('.ex-price').value = price;
-row.querySelector('.ex-qty').value = qty;
-knownCount += qty;
-}
-});
-if (s.extraDetail && parsedMatches) {
-parsed.rows.forEach(function (ex) {
-if (configPrices[ex.price]) {
-appState.shipForm.tierCounts[ex.price] =
-Number(appState.shipForm.tierCounts[ex.price] || 0) + ex.qty;
-} else {
-addExtraRow();
-var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
-var row = rows[rows.length - 1];
-row.querySelector('.ex-price').value = ex.price;
-row.querySelector('.ex-qty').value = ex.qty;
-}
-});
-} else if (s.extraDetail || Number(s.extraAmt || 0) !== 0) {
-var preservedCount = Math.max(0, Number(s.totalCount || 0) - knownCount);
-setExtraParseWarning({
-detail: s.extraDetail || '（無明細）',
-amt: Math.round(Number(s.extraAmt || 0)),
-count: preservedCount
-});
-}
-}
+if (isBlackCat) restoreBlackCatFromRecord(s);
 setGlobalHoliday(s.holiday || '平常日');
 document.getElementById('shipNote').value = s.note || '';
 document.getElementById('shipEditBanner').classList.remove('hidden');
@@ -1505,6 +1791,7 @@ showToast('請至少填一位大榮收貨對象與件數！', 'warn'); return;
 if (appState.shipForm.method === '團購' && !getGroupsFromDOM().length) {
 showToast('請至少填一位團主！', 'warn'); return;
 }
+var bcPayload = buildBlackCatPayload();
 var payload = {
 date: document.getElementById('globalDate').value,
 holiday: getGlobalHoliday(),
@@ -1514,8 +1801,8 @@ channel: appState.shipForm.channel,
 tempZone: normalizeTempZone(appState.shipForm.tempZone),
 clients: getClientsFromDOM(),
 groups: getGroupsFromDOM(),
-tierCounts: appState.shipForm.tierCounts,
-extras: getExtrasFromDOM(),
+tierCounts: bcPayload.tierCounts,
+extras: bcPayload.extras,
 otherCount: appState.shipForm.method === '全家'
 ? document.getElementById('familyCount').value
 : document.getElementById('otherCount').value,
