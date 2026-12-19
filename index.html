@@ -256,7 +256,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.3.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.4.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -1165,9 +1165,11 @@ else label.innerText = '運費 / 金額（元）';
 // ===== 黑貓費率改版（溫層連動）=====
 // 計數以「類別+尺寸」存（main/fast/island/islandFast × 60/90/120/150），
 // 價格依目前溫層即時換算：冷凍/冷藏共用低溫、常溫另一套。
-// 同一批可同時計一般+快速+外島；送出時屬既有費率欄位的歸 tierCounts、
-// 其餘打包 extras（後端 extras 只收 price/qty、明細寫「240元×1」，不附標籤，
-// 否則編輯還原的嚴格解析會失敗）。
+// 同一批可同時計一般+快速+外島；送出時屬既有費率欄位的歸 tierCounts
+// （固定欄位+溫層可唯一反推尺寸）、其餘打包 extras 並帶尺寸標籤，
+// 後端明細寫「240元×1[冷凍90cm快速]」；舊格式「240元×1」仍可解析還原。
+// 標籤含溫層，金額重疊（如 $240 冷凍90快速 vs 常溫外島60快速）靠標籤區分，
+// 不靠金額猜測。
 var BC_RATES = {
 cold: { main: { 60: 155, 90: 210, 120: 270 }, island: { 60: 260, 90: 340, 120: 400 }, fastAdd: 30 },
 room: { main: { 60: 130, 90: 170, 120: 210, 150: 250 }, island: { 60: 220, 90: 280, 120: 320, 150: 360 }, fastAdd: 20 }
@@ -1189,6 +1191,76 @@ if (cat === 'main') return size + 'cm';
 if (cat === 'fast') return size + 'cm快速';
 if (cat === 'island') return '外島' + size + 'cm';
 return '外島' + size + 'cm快速';
+}
+// 存入試算表的完整標籤含溫層：冷凍90cm快速／常溫外島60cm快速／常溫150cm
+function bcFullLabel(cat, size) {
+return normalizeTempZone(appState.shipForm.tempZone) + bcLabel(cat, size);
+}
+// 解析標籤（溫層可缺，缺時由呼叫端以紀錄溫層補）；不合格式回 null
+function parseBcLabel(label) {
+var m = String(label || '').trim().match(/^(冷凍|冷藏|常溫)?(外島)?(60|90|120|150)cm(快速)?$/);
+if (!m) return null;
+var cat = m[2] ? (m[4] ? 'islandFast' : 'island') : (m[4] ? 'fast' : 'main');
+return { temp: m[1] || '', cat: cat, size: Number(m[3]) };
+}
+// 依金額+溫層反推標籤（舊無標籤明細/固定欄位統計用；同溫層內費率不重複）
+function bcLabelForPrice(price, tempZone) {
+var group = normalizeTempZone(tempZone) === '常溫' ? 'room' : 'cold';
+var found = null;
+BC_CATS.forEach(function (cat) {
+bcSizes(group).forEach(function (size) {
+if (bcPrice(cat, size, group) === Number(price)) {
+found = normalizeTempZone(tempZone) + bcLabel(cat, size);
+}
+});
+});
+return found;
+}
+// 編輯還原一列追加明細該去哪：標籤優先（且價格須與現行費率一致，
+// 否則保留為帶標籤的特殊列，不擅自改金額）；無標籤才用金額猜。
+function restoreExtraTarget(ex, group) {
+var info = parseBcLabel(ex.label);
+if (info) {
+var infoGroup = info.temp ? (info.temp === '常溫' ? 'room' : 'cold') : group;
+if (infoGroup === group && bcSizes(group).indexOf(info.size) >= 0 &&
+bcPrice(info.cat, info.size, group) === Number(ex.price)) {
+return { type: 'bc', cat: info.cat, size: info.size };
+}
+return { type: 'extra', label: ex.label };
+}
+var found = null;
+BC_CATS.forEach(function (cat) {
+bcSizes(group).forEach(function (size) {
+if (bcPrice(cat, size, group) === Number(ex.price)) found = { type: 'bc', cat: cat, size: size };
+});
+});
+return found || { type: 'extra', label: '' };
+}
+// 日報/統計依尺寸歸類：固定欄位以溫層反推、追加明細標籤優先、
+// 無標籤以金額+溫層反推、無法解析的殘餘件數歸「追加/特殊（無法解析）」不歸零。
+function addBcTiersFromRecord(tiers, s) {
+var fixedQty = 0;
+[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
+var c = Number(s['t' + price] || 0);
+if (!c) return;
+fixedQty += c;
+var label = bcLabelForPrice(price, s.tempZone) || (price + '元（舊費率）');
+tiers[label] = (tiers[label] || 0) + c;
+});
+var parsed = parseExtraDetail(s.extraDetail);
+var parsedQty = 0;
+parsed.rows.forEach(function (ex) {
+parsedQty += ex.qty;
+var label = parseBcLabel(ex.label) ? ex.label : bcLabelForPrice(ex.price, s.tempZone);
+if (!label) label = '追加/特殊 $' + ex.price;
+tiers[label] = (tiers[label] || 0) + ex.qty;
+});
+var residual = Number(s.totalCount || 0) - fixedQty - parsedQty;
+if (residual > 0 && (s.extraDetail || Number(s.extraAmt || 0) !== 0)) {
+var rlabel = '追加/特殊（無法解析）';
+tiers[rlabel] = (tiers[rlabel] || 0) + residual;
+}
+return tiers;
 }
 function ensureBcState() {
 var f = appState.shipForm;
@@ -1216,7 +1288,7 @@ if (qty <= 0) return;
 var price = bcPrice(cat, size);
 // 低溫無 150cm：正常路徑切溫層時已移特殊區；若仍存在以常溫價計，絕不遺失
 if (price == null) price = bcPrice(cat, size, 'room');
-items.push({ cat: cat, size: size, qty: qty, price: price, label: bcLabel(cat, size) });
+items.push({ cat: cat, size: size, qty: qty, price: price, label: bcLabel(cat, size), fullLabel: bcFullLabel(cat, size) });
 });
 });
 return items;
@@ -1384,22 +1456,25 @@ var moved = [];
 BC_CATS.forEach(function (cat) {
 var qty = bcQty(cat, 150);
 if (qty > 0) {
-moved.push({ price: bcPrice(cat, 150, 'room'), qty: qty });
+moved.push({ price: bcPrice(cat, 150, 'room'), qty: qty, label: '常溫' + bcLabel(cat, 150) });
 setBcQty(cat, 150, 0);
 }
 });
 if (moved.length) {
-moved.forEach(function (m) { addExtraRowWith(m.price, m.qty); });
+moved.forEach(function (m) { addExtraRowWith(m.price, m.qty, m.label); });
 f.bcOpen.special = true;
 showToast('150cm 是常溫規格，已移至「其他特殊」以常溫價保留，請確認。', 'info');
 }
 }
 renderBlackCat();
 }
-function addExtraRowWith(price, qty) {
+function addExtraRowWith(price, qty, label) {
+label = parseBcLabel(label) ? label : '';
 var rows = document.querySelectorAll('#extraRowsContainer .extra-row');
 for (var i = 0; i < rows.length; i++) {
-if (Number(rows[i].querySelector('.ex-price').value || 0) === price) {
+// 同金額不同標籤不可合併（金額重疊坑），須價格+標籤都相同才合併
+if (Number(rows[i].querySelector('.ex-price').value || 0) === price &&
+(rows[i].dataset.label || '') === label) {
 var qEl = rows[i].querySelector('.ex-qty');
 qEl.value = Number(qEl.value || 0) + qty;
 return;
@@ -1410,8 +1485,16 @@ var all = document.querySelectorAll('#extraRowsContainer .extra-row');
 var row = all[all.length - 1];
 row.querySelector('.ex-price').value = price;
 row.querySelector('.ex-qty').value = qty;
+if (label) {
+row.dataset.label = label;
+var span = document.createElement('span');
+span.className = 'ex-label';
+span.innerText = label;
+row.insertBefore(span, row.querySelector('.btn-del'));
 }
-// 送出銜接（無痛法）：屬既有黑貓費率欄位的歸 tierCounts，其餘打包 extras
+}
+// 送出銜接：屬既有黑貓費率欄位的歸 tierCounts（固定欄位+溫層可反推尺寸），
+// 其餘打包 extras 帶完整標籤；帶標籤的特殊列強制走 extras 保留標籤。
 function buildBlackCatPayload() {
 var configPrices = {};
 var tiers = (appState.config && appState.config.blackCatTiers) || [];
@@ -1419,16 +1502,26 @@ tiers.forEach(function (t) { configPrices[t.price] = true; });
 if (!tiers.length) [130, 155, 160, 210, 225, 270, 400].forEach(function (p) { configPrices[p] = true; });
 var tierCounts = {}, extrasMap = {};
 Object.keys(configPrices).forEach(function (p) { tierCounts[p] = 0; });
-function addItem(price, qty) {
+function addItem(price, qty, label, forceExtra) {
 if (!(price > 0) || !(qty > 0)) return;
-if (configPrices[price]) tierCounts[price] = Number(tierCounts[price] || 0) + qty;
-else extrasMap[price] = Number(extrasMap[price] || 0) + qty;
+label = parseBcLabel(label) ? label : '';
+if (!forceExtra && configPrices[price]) tierCounts[price] = Number(tierCounts[price] || 0) + qty;
+else {
+var key = price + '|' + label; // 同金額不同標籤分開，不可只用金額合併
+if (!extrasMap[key]) extrasMap[key] = { price: price, qty: 0, label: label };
+extrasMap[key].qty += qty;
 }
-bcItems().forEach(function (it) { addItem(it.price, it.qty); });
-bcLegacyItems().forEach(function (it) { addItem(it.price, it.qty); });
-getExtrasFromDOM().forEach(function (ex) { addItem(ex.price, ex.qty); });
-var extras = Object.keys(extrasMap).map(Number).sort(function (a, b) { return a - b; })
-.map(function (price) { return { price: price, qty: extrasMap[price] }; });
+}
+bcItems().forEach(function (it) { addItem(it.price, it.qty, it.fullLabel); });
+bcLegacyItems().forEach(function (it) { addItem(it.price, it.qty, ''); });
+getExtrasFromDOM().forEach(function (ex) { addItem(ex.price, ex.qty, ex.label, !!ex.label); });
+var extras = Object.keys(extrasMap).map(function (k) { return extrasMap[k]; })
+.sort(function (a, b) { return a.price - b.price || (a.label < b.label ? -1 : 1); })
+.map(function (ex) {
+var out = { price: ex.price, qty: ex.qty };
+if (ex.label) out.label = ex.label;
+return out;
+});
 return { tierCounts: tierCounts, extras: extras };
 }
 // 編輯舊紀錄還原：固定欄位與追加明細依溫層對應回新 UI，
@@ -1454,14 +1547,11 @@ bcLegacyItems().forEach(function (it) { knownCount += it.qty; });
 var parsed = parseExtraDetail(s.extraDetail);
 var parsedMatches = parsed.ok && Math.round(parsed.totalAmt) === Math.round(Number(s.extraAmt || 0));
 if (s.extraDetail && parsedMatches) {
-var priceToItem = {};
-BC_CATS.forEach(function (cat) {
-bcSizes(group).forEach(function (size) { priceToItem[bcPrice(cat, size)] = [cat, size]; });
-});
 parsed.rows.forEach(function (ex) {
-var m = priceToItem[ex.price];
-if (m) setBcQty(m[0], m[1], bcQty(m[0], m[1]) + ex.qty);
-else addExtraRowWith(ex.price, ex.qty);
+// 標籤優先還原，金額只作無標籤舊格式的 fallback
+var target = restoreExtraTarget(ex, group);
+if (target.type === 'bc') setBcQty(target.cat, target.size, bcQty(target.cat, target.size) + ex.qty);
+else addExtraRowWith(ex.price, ex.qty, target.label);
 });
 } else if (s.extraDetail || Number(s.extraAmt || 0) !== 0) {
 setExtraParseWarning({
@@ -1505,10 +1595,11 @@ var rows = [], totalAmt = 0, totalQty = 0, ok = true;
 raw.split(/[,，;；]/).forEach(function (part) {
 var text = part.trim();
 if (!text) return;
-var m = text.match(/^(\d+(?:\.\d+)?)\s*(?:元)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(?:件)?$/);
-if (!m) { ok = false; return; }
+// 新格式「240元×1[冷凍90cm快速]」與舊格式「240元×1」都收；標籤不合格式視為無法解析
+var m = text.match(/^(\d+(?:\.\d+)?)\s*(?:元)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(?:件)?\s*(?:\[([^\]]+)\])?$/);
+if (!m || (m[3] && !parseBcLabel(m[3]))) { ok = false; return; }
 var price = Number(m[1]), qty = Number(m[2]);
-rows.push({ price: price, qty: qty });
+rows.push({ price: price, qty: qty, label: m[3] || '' });
 totalAmt += price * qty;
 totalQty += qty;
 });
@@ -1533,7 +1624,11 @@ var arr = [];
 document.querySelectorAll('#extraRowsContainer .extra-row').forEach(function (row) {
 var p = Number(row.querySelector('.ex-price').value || 0);
 var q = Number(row.querySelector('.ex-qty').value || 0);
-if (p > 0 && q > 0) arr.push({ price: p, qty: q});
+if (p > 0 && q > 0) {
+var ex = { price: p, qty: q };
+if (row.dataset.label) ex.label = row.dataset.label;
+arr.push(ex);
+}
 });
 return arr;
 }
@@ -1579,7 +1674,7 @@ var detail = [];
 if (f.method === '黑貓宅配') {
 bcItems().forEach(function (it) { detail.push(it.label + '$' + it.price + '×' + it.qty); });
 bcLegacyItems().forEach(function (it) { detail.push('舊費率$' + it.price + '×' + it.qty); });
-getExtrasFromDOM().forEach(function (ex) { detail.push('特殊' + ex.price + '×' + ex.qty); });
+getExtrasFromDOM().forEach(function (ex) { detail.push((ex.label || '特殊') + '$' + ex.price + '×' + ex.qty); });
 if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
 } else if (f.method === '全家') {
 var fc = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
@@ -2296,11 +2391,7 @@ if (s.channel === '露營') bc.camp += s.totalCount;
 else if (s.tempZone === '冷藏') bc.chilled += s.totalCount;
 else if (s.tempZone === '常溫') bc.ambient += s.totalCount;
 else bc.frozen += s.totalCount; // 空白溫層舊資料視為冷凍
-[130, 155, 160, 210, 225, 270, 400].forEach(function (price) {
-var c = Number(s['t' + price] || 0);
-if (c) bc.tiers[price] = (bc.tiers[price] || 0) + c;
-});
-if (s.extraDetail) bc.tiers['追加:' + s.extraDetail] = (bc.tiers['追加:' + s.extraDetail] || 0) + 1;
+addBcTiersFromRecord(bc.tiers, s); // 依尺寸標籤歸類（含追加件數，不再只算筆數）
 } else if (s.method === '全家') {
 family.count += s.totalCount; family.amt += s.totalAmt;
 } else if (s.method === '大榮貨運') {
@@ -2344,7 +2435,7 @@ msg += '• 冷凍：' + bc.frozen + ' 件\n';
 msg += '• 冷藏：' + bc.chilled + ' 件\n';
 msg += '• 常溫：' + bc.ambient + ' 件\n';
 var tierParts = Object.keys(bc.tiers).map(function (k) {
-return k.indexOf('追加:') === 0? k: k + '×' + bc.tiers[k];
+return k + '×' + bc.tiers[k];
 });
 if (tierParts.length) msg += ' └ 明細：' + tierParts.join('、') + '\n';
 msg += '【全家】' + family.count + ' 件（' + money(family.amt) + '）\n';
