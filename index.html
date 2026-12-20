@@ -256,7 +256,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.4.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.5.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -402,7 +402,30 @@
       <input type="text" id="shipNote" class="form-control" placeholder="例如：大榮寄台中、急件"></div>
   </div>
 
-  <div class="submit-bar" id="shipSubmitBar">
+ 
+<div class="card" id="shortageCard">
+<div class="card-title"><span>⚠️ 缺貨／叫貨登記</span><span style="font-size:12px;color:var(--muted)">獨立送出，不綁出貨單</span></div>
+<div id="shortageFormBox">
+<div class="input-row"><label>叫貨負責人（必選）</label><div class="pill-group" id="shortageOwnerPills"></div></div>
+<div style="display:flex;gap:8px">
+<div class="input-row" style="flex:1"><label>品項（必填）</label>
+<input type="text" id="shortageItem" class="form-control" placeholder="例如：軟絲"></div>
+<div class="input-row" style="flex:1"><label>規格</label>
+<input type="text" id="shortageSpec" class="form-control" placeholder="例如：300/400"></div>
+</div>
+<div class="input-row"><label>狀況</label><div class="pill-group" id="shortageCondPills">
+<button class="pill selected" onclick="selectShortageCond('已缺貨',this)">已缺貨</button>
+<button class="pill" onclick="selectShortageCond('庫存低',this)">庫存低</button>
+</div></div>
+<div class="input-row"><label>備註（選填）</label>
+<input type="text" id="shortageNote" class="form-control" placeholder="例如：剩2箱"></div>
+<button class="btn-primary" id="shortageAddBtn" onclick="submitShortage()">＋ 登記缺貨</button>
+</div>
+<div class="input-row" style="margin-top:12px"><label>操作人（點已叫貨／已到貨時記錄）</label><div class="pill-group" id="shortageOperatorPills"></div></div>
+<div id="shortageListShip">載入中…</div>
+</div>
+
+<div class="submit-bar" id="shipSubmitBar">
     <button id="shipSummaryShortcut" class="summary-shortcut hidden" onclick="goSummaryTab()">👉 去看今日對帳＆分享 LINE</button>
     <div id="shipDetailPreview" class="detail-preview"></div>
     <div class="total-preview">本次：<strong id="shipPreviewCount">0</strong> 件<br>金額：<strong id="shipPreviewAmt">$0</strong></div>
@@ -466,7 +489,12 @@
 <!-- 分頁 3：今日對帳 & 一鍵分享 LINE -->
 <div id="tab-summary" class="container hidden">
   <div id="uncheckedDatesBar" class="unchecked-bar hidden"></div>
-  <div class="card">
+   <div class="card" id="shortageSummaryCard">
+<div class="card-title"><span>⚠️ 缺貨／叫貨清單</span>
+<label style="font-size:13px;font-weight:600"><input type="checkbox" id="shortageLineChk" checked onchange="onShortageLineToggle(this)"> LINE 戰報附帶缺貨提醒</label></div>
+<div id="shortageListSummary">載入中…</div>
+</div>
+<div class="card">
     <div class="card-title"><span>📲 分享今日戰報到 LINE 群組</span><button class="btn-small" onclick="refreshData()">🔄 重新整理</button></div>
     <a id="lineShareBtn" href="#" target="_blank" class="line-btn locked">⏳ 雲端同步最新資料中...</a>
     <button class="copy-btn locked" id="copyShareBtn" onclick="copyShareText()">⏳ 雲端同步最新資料中...</button>
@@ -555,7 +583,8 @@ prawnForm: { handler: '', payer: '', item: '泰國蝦'},
 adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
 prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
 currentTab: 'ship', lastSummaryLoadedAt: 0, lastTrendLoadedAt: 0, trendStale: false,
-adminIdleTimer: null, editExtraPreserved: null, uncheckedDates: null
+adminIdleTimer: null, editExtraPreserved: null, uncheckedDates: null,
+shortage: { owner: '', condition: '已缺貨', operator: '', includeLine: true, data: null}
 };
 
 window.onload = function () {
@@ -893,6 +922,7 @@ appState.prawnRows = res.prawnRows;
 appState.batchSubtotals = res.batchSubtotals || null;
 appState.paymentSubtotals = res.paymentSubtotals || null;
 appState.uncheckedDates = res.uncheckedDates || null;
+if (res.orderShortages) appState.shortage.data = res.orderShortages;
 document.getElementById('globalDate').value = res.dateStr;
 document.getElementById('weekdayBadge').innerText = res.weekdayStr;
 updateNonTodayBanner(res.dateStr);
@@ -966,6 +996,8 @@ if (appState.prawnForm.payer && cfg.payerList.indexOf(appState.prawnForm.payer) 
 
 buildPills('shipHandlerPills', cfg.staffList, appState.shipForm.handler, function (v) { appState.shipForm.handler = v;});
 buildPills('shipPayerPills', cfg.payerList, appState.shipForm.payer, function (v) { appState.shipForm.payer = v;});
+buildPills('shortageOwnerPills', cfg.staffList, appState.shortage.owner, function (v) { appState.shortage.owner = v;});
+buildPills('shortageOperatorPills', cfg.staffList, appState.shortage.operator || appState.shipForm.handler, function (v) { appState.shortage.operator = v;});
 buildPills('prawnHandlerPills', cfg.staffList, appState.prawnForm.handler, function (v) { appState.prawnForm.handler = v;});
 buildPills('prawnPayerPills', cfg.payerList, appState.prawnForm.payer, function (v) {
 appState.prawnForm.payer = v;
@@ -2310,6 +2342,7 @@ loadData(dateStr);
 }
 
 function renderSummaryUI() {
+renderShortage();
 var ships = appState.shippingRows;
 var prawns = appState.prawnRows;
 renderUncheckedDates();
@@ -2499,11 +2532,170 @@ var handlerList = Object.keys(handlers);
 if (handlerList.length > 0) {
 msg += '━━━━━━━━━━━━━━\n✍️ 填表/經手：' + handlerList.join('、');
 }
-// 缺貨改人工維護：日報最底部留空白行，貼上原本的缺貨清單即可（v2.1.0 刪缺貨分頁）
+// v2.5.0 缺貨叫貨：勾選附帶時自動產生分組段；取消勾選維持舊人工空白行
+if (appState.shortage.includeLine && appState.shortage.data) {
+msg += '\n━━━━━━━━━━━━━━\n' + buildShortageLineText(appState.shortage.data);
+} else {
 msg += '\n━━━━━━━━━━━━━━\n缺貨：';
+}
 msg = msg.replace(/\n+$/, '');
 document.getElementById('linePreviewMsg').innerText = msg;
 document.getElementById('lineShareBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(msg);
+}
+
+
+// ---------- 缺貨／叫貨跨日待辦（v2.5.0 方案A） ----------
+function selectShortageCond(v, btn) {
+btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected');});
+btn.classList.add('selected');
+appState.shortage.condition = v;
+}
+function onShortageLineToggle(chk) {
+appState.shortage.includeLine =!!chk.checked;
+renderSummaryUI();
+}
+function shortageDaysAgo(reportDate, viewDate) {
+if (!reportDate ||!viewDate) return 0;
+return Math.round((parseDateLocal(viewDate) - parseDateLocal(reportDate)) / 86400000);
+}
+function shortageItemHtml(r, viewDate, readonly) {
+var days = shortageDaysAgo(r.reportDate, viewDate);
+var age = days > 0? '，已缺 ' + days + ' 天': '';
+var head = esc(r.item) + (r.spec? '｜規格：' + esc(r.spec): '') +
+'（' + esc(r.note || r.status) + '，' + esc(String(r.reportDate).slice(5).replace('-', '/')) + ' 報缺' + age + '）';
+var btns = '';
+if (!readonly && r.status === '待叫貨') {
+btns = '<button class="btn-small" onclick="setShortageStatus(\'' + esc(r.id) + '\',\'已叫貨\')">🟡 已叫貨</button>' +
+'<button class="btn-small" onclick="setShortageStatus(\'' + esc(r.id) + '\',\'已到貨\')">✅ 已到貨</button>';
+} else if (!readonly && r.status === '已叫貨') {
+btns = '<button class="btn-small" onclick="setShortageStatus(\'' + esc(r.id) + '\',\'已到貨\')">✅ 已到貨</button>' +
+'<button class="btn-small" onclick="copyShortageNotice(\'' + esc(r.id) + '\')">📋 複製已叫貨通知</button>';
+}
+var sub = '負責：' + esc(r.owner) + (r.reporter? ' ｜ 報缺：' + esc(r.reporter): '') +
+(r.status === '已叫貨'? ' ｜ 已叫貨：' + esc(r.orderedBy): '') +
+(r.status === '已到貨'? ' ｜ 已到貨結案': '');
+return '<div class="batch-item"><div class="batch-head"><span>' + head + '</span><span>' + btns + '</span></div>' +
+'<div style="color:var(--muted);margin-top:2px">' + sub + '</div></div>';
+}
+function shortageListHtml(data) {
+if (!data) return '<div style="color:var(--muted);font-size:13px">載入中…</div>';
+if (data.mode === 'history') {
+if (!data.history.length) return '<div style="color:var(--muted);font-size:13px">' + esc(data.viewDate) + ' 無報缺紀錄（歷史檢視）</div>';
+return '<div style="font-weight:700;margin:6px 0">📜 ' + esc(data.viewDate) + ' 報缺歷史（唯讀）</div>' +
+data.history.map(function (r) { return shortageItemHtml(r, data.viewDate, true);}).join('');
+}
+var html = '<div style="font-weight:700;margin:6px 0">🔴 待叫貨（' + data.pending.length + '）</div>';
+html += data.pending.length? data.pending.map(function (r) { return shortageItemHtml(r, data.viewDate, false);}).join('')
+: '<div style="color:var(--muted);font-size:13px">目前沒有待叫貨</div>';
+html += '<div style="font-weight:700;margin:10px 0 6px;color:var(--muted)">🟡 待到貨（已叫貨 ' + data.waiting.length + '）</div>';
+html += data.waiting.length? data.waiting.map(function (r) { return shortageItemHtml(r, data.viewDate, false);}).join('')
+: '<div style="color:var(--muted);font-size:13px">目前沒有待到貨</div>';
+return html;
+}
+function renderShortage() {
+var html = shortageListHtml(appState.shortage.data);
+['shortageListShip', 'shortageListSummary'].forEach(function (id) {
+var el = document.getElementById(id);
+if (el) el.innerHTML = html;
+});
+var form = document.getElementById('shortageFormBox');
+if (form) {
+var isHistory = appState.shortage.data && appState.shortage.data.mode === 'history';
+form.style.opacity = isHistory? '.45': '';
+var btn = document.getElementById('shortageAddBtn');
+if (btn) { btn.disabled =!!isHistory; btn.innerText = isHistory? '歷史日期唯讀，回今天才能登記': '＋ 登記缺貨';}
+}
+}
+// LINE 戰報缺貨段（純函式，可測）：待叫貨依負責人分組，今日已叫貨另列
+function buildShortageLineText(data) {
+var lines = ['⚠️ 缺貨／叫貨提醒'];
+if (!data || data.mode === 'history') {
+var hist = (data && data.history) || [];
+lines.push('🔴 待叫貨：' + (hist.filter(function (r) { return r.status === '待叫貨';}).length || '無'));
+hist.forEach(function (r) {
+lines.push('• ' + r.item + (r.spec? '｜規格：' + r.spec: '') + '（' + (r.note || r.status) + '，' + r.reportDate.slice(5).replace('-', '/') + '報缺）');
+});
+return lines.join('\n');
+}
+lines.push('🔴 待叫貨：');
+if (!data.pending.length) lines.push('• 無');
+var byOwner = {}, order = [];
+data.pending.forEach(function (r) {
+if (!byOwner[r.owner]) { byOwner[r.owner] = []; order.push(r.owner);}
+byOwner[r.owner].push(r);
+});
+order.forEach(function (owner) {
+lines.push('');
+byOwner[owner].forEach(function (r) {
+lines.push('• ' + r.item + (r.spec? '｜規格：' + r.spec: '') +
+'（' + (r.note || '已缺貨') + '，' + r.reportDate.slice(5).replace('-', '/') + '報缺）');
+});
+});
+if (data.todayOrdered && data.todayOrdered.length) {
+lines.push('');
+lines.push('🟡 今日已叫貨：');
+data.todayOrdered.forEach(function (r) {
+lines.push('• ' + r.item + (r.spec? '｜規格：' + r.spec: '') + ' (已叫貨 - ' + r.orderedBy + ')');
+});
+}
+return lines.join('\n');
+}
+function findShortage(id) {
+var d = appState.shortage.data || {};
+var all = (d.pending || []).concat(d.waiting || [], d.history || []);
+for (var i = 0; i < all.length; i++) if (all[i].id === id) return all[i];
+return null;
+}
+function copyShortageNotice(id) {
+var r = findShortage(id);
+if (!r) return;
+var text = '🟡 已叫貨：' + r.item + (r.spec? ' (' + r.spec + ')': '') + ' — ' + (r.orderedBy || appState.shortage.operator || '');
+copyTextWithFallback(text, '✅ 已複製已叫貨通知，貼到 LINE 群組即可。', '手動複製已叫貨通知');
+}
+function refreshShortageList() {
+return api('shortageList', { date: appState.dateStr || null}).then(function (list) {
+appState.shortage.data = list;
+renderShortage();
+renderSummaryUI();
+});
+}
+function submitShortage() {
+var owner = appState.shortage.owner;
+var item = document.getElementById('shortageItem').value.trim();
+if (!owner) { showToast('請先選叫貨負責人', 'warn'); return;}
+if (!item) { showToast('請輸入缺貨品項', 'warn'); return;}
+var btn = document.getElementById('shortageAddBtn');
+btn.disabled = true; btn.innerText = '登記中…';
+api('addShortageOrder', { payload: {
+owner: owner, item: item,
+spec: document.getElementById('shortageSpec').value.trim(),
+condition: appState.shortage.condition,
+note: document.getElementById('shortageNote').value.trim(),
+reporter: appState.shipForm.handler || owner,
+date: todayStrLocal()
+}}).then(function (res) {
+appState.shortage.data = res.list;
+document.getElementById('shortageItem').value = '';
+document.getElementById('shortageSpec').value = '';
+document.getElementById('shortageNote').value = '';
+showToast('✅ 已登記缺貨，進待叫貨清單。', 'success');
+renderShortage(); renderSummaryUI();
+}).catch(function (err) {
+showError('缺貨登記失敗：' + err.message, submitShortage);
+}).then(function () {
+btn.disabled = false; btn.innerText = '＋ 登記缺貨';
+});
+}
+function setShortageStatus(id, status) {
+var operator = appState.shortage.operator || appState.shipForm.handler;
+if (!operator) { showToast('請先在缺貨卡選操作人（你的名字）', 'warn'); return;}
+api('setShortageStatus', { id: id, status: status, operator: operator}).then(function (res) {
+appState.shortage.data = res.list;
+showToast(status === '已叫貨'? '🟡 已標記已叫貨，移到待到貨。': '✅ 已到貨結案，移出清單。', 'success');
+renderShortage(); renderSummaryUI();
+}).catch(function (err) {
+showError('狀態更新失敗：' + err.message, function () { refreshShortageList();});
+});
 }
 
 function copyShareText() {
