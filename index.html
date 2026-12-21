@@ -494,6 +494,17 @@
 <label style="font-size:13px;font-weight:600"><input type="checkbox" id="shortageLineChk" checked onchange="onShortageLineToggle(this)"> LINE 戰報附帶缺貨提醒</label></div>
 <div id="shortageListSummary">載入中…</div>
 </div>
+<div class="card" id="groupUnpaidCard">
+<div class="card-title"><span>🚨 團購未收款追帳</span>
+<label style="font-size:13px;font-weight:600"><input type="checkbox" id="groupRemindChk" checked onchange="onGroupRemindToggle(this)"> 大群組顯示追帳提醒</label></div>
+<div id="groupUnpaidList">載入中…</div>
+</div>
+<div class="card hidden" id="groupAdminCard">
+<div class="card-title"><span>💰 團購營收與對帳（管理）</span>
+<span><button class="btn-small" onclick="setGroupAdminRange('day')">當日</button> <button class="btn-small" onclick="setGroupAdminRange('month')">本月累計</button></span></div>
+<div id="groupAdminBody">載入中…</div>
+<button class="copy-btn" onclick="copyGroupAdminReport()">📋 複製老闆專屬報表（含金額）</button>
+</div>
 <div class="card">
     <div class="card-title"><span>📲 分享今日戰報到 LINE 群組</span><button class="btn-small" onclick="refreshData()">🔄 重新整理</button></div>
     <a id="lineShareBtn" href="#" target="_blank" class="line-btn locked">⏳ 雲端同步最新資料中...</a>
@@ -584,7 +595,7 @@ adminPin: '', shareLocked: true, editingShipId: '', editingPrawnId: '',
 prawnOtherSign: 1, trendData: null, charts: {}, suppressShortcutHide: false,
 currentTab: 'ship', lastSummaryLoadedAt: 0, lastTrendLoadedAt: 0, trendStale: false,
 adminIdleTimer: null, editExtraPreserved: null, uncheckedDates: null,
-shortage: { owner: '', condition: '已缺貨', operator: '', includeLine: true, data: null}
+shortage: { owner: '', condition: '已缺貨', operator: '', includeLine: true, data: null}, groupAccount: [], groupAdminRange: 'day'
 };
 
 window.onload = function () {
@@ -923,6 +934,9 @@ appState.batchSubtotals = res.batchSubtotals || null;
 appState.paymentSubtotals = res.paymentSubtotals || null;
 appState.uncheckedDates = res.uncheckedDates || null;
 if (res.orderShortages) appState.shortage.data = res.orderShortages;
+appState.groupAccount = res.groupAccount || [];
+var grc = document.getElementById('groupRemindChk');
+if (grc && res.config) grc.checked = res.config.groupRemind !== false;
 document.getElementById('globalDate').value = res.dateStr;
 document.getElementById('weekdayBadge').innerText = res.weekdayStr;
 updateNonTodayBanner(res.dateStr);
@@ -1143,11 +1157,15 @@ div.className = 'dyn-row group-row';
 div.innerHTML =
 '<div class="dyn-line"><input type="text" class="gr-leader form-control" placeholder="團主" oninput="calcShipPreview()">' +
 '<button class="btn-del" aria-label="刪除這張團購單" onclick="this.closest(\'.dyn-row\').remove();calcShipPreview()">✕</button></div>' +
-'<div class="dyn-line"><select class="gr-delivery form-control" onchange="calcShipPreview()"><option>宅配</option><option>自取</option><option>親送</option></select>' +
+'<div class="dyn-line"><select class="gr-delivery form-control" onchange="groupRowSync(this)"><option>宅配</option><option>自取</option><option>親送</option></select>' +
 '<select class="gr-shortage form-control" onchange="calcShipPreview()"><option>無缺貨</option><option>有缺貨</option></select>' +
-'<select class="gr-payment form-control" onchange="calcShipPreview()"><option>已收款</option><option>未收款</option></select></div>' +
+'<select class="gr-payment form-control" onchange="groupRowSync(this)"><option>已收款</option><option>未收款</option></select></div>' +
 '<div class="dyn-line"><input type="number" inputmode="numeric" class="gr-count form-control" placeholder="件數(選填)" onfocus="this.select()" oninput="calcShipPreview()">' +
-'<input type="number" inputmode="numeric" class="gr-amt form-control" placeholder="金額(選填)" onfocus="this.select()" oninput="calcShipPreview()"></div>';
+'<input type="number" inputmode="numeric" class="gr-amt form-control" placeholder="團購貨款金額（收入，不顯示大群組）" onfocus="this.select()" oninput="calcShipPreview()"></div>' +
+'<div class="dyn-line gr-collector-line"><select class="gr-collector form-control"></select></div>' +
+'<div class="gr-unpaid-hint" style="font-size:12px;color:#b91c1c">⚠️ 儲存後將自動進入「未收款追帳清單」</div>' +
+'<div class="dyn-line gr-shipfee-line"><input type="number" inputmode="numeric" class="gr-shipfee form-control" placeholder="團購運費（支出，選填）" onfocus="this.select()" oninput="calcShipPreview()">' +
+'<select class="gr-shippayer form-control"></select></div>';
 document.getElementById('groupRowsContainer').appendChild(div);
 div.querySelector('.gr-leader').value = data.leader || '';
 if (data.delivery) div.querySelector('.gr-delivery').value = data.delivery;
@@ -1155,20 +1173,46 @@ if (data.shortage) div.querySelector('.gr-shortage').value = data.shortage;
 if (data.payment) div.querySelector('.gr-payment').value = data.payment;
 div.querySelector('.gr-count').value = data.count || '';
 div.querySelector('.gr-amt').value = data.amt || '';
+var staff = (appState.config && appState.config.staffList) || [];
+var colSel = div.querySelector('.gr-collector');
+colSel.innerHTML = '<option value="">收款方式／代收人</option>' + staff.concat(['公司轉帳', '老闆自收']).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+if (data.collector) colSel.value = data.collector;
+var paySel = div.querySelector('.gr-shippayer');
+paySel.innerHTML = '<option value="">運費代墊人</option>' + staff.concat(['月結/平台扣款']).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+if (data.shippingPayer) paySel.value = data.shippingPayer;
+div.querySelector('.gr-shipfee').value = data.shippingFee || '';
+div.dataset.paidDate = data.paidDate || '';
+groupRowSync(div.querySelector('.gr-payment'), true);
 calcShipPreview();
+}
+function groupRowSync(el, skipCalc) {
+var row = el.closest('.group-row'); if (!row) return;
+var paid = row.querySelector('.gr-payment').value === '已收款';
+row.querySelector('.gr-collector-line').classList.toggle('hidden', !paid);
+row.querySelector('.gr-unpaid-hint').classList.toggle('hidden', paid);
+var delivery = row.querySelector('.gr-delivery').value;
+row.querySelector('.gr-shipfee-line').classList.toggle('hidden', delivery !== '宅配');
+if (delivery !== '宅配') row.querySelector('.gr-shipfee').value = '';
+if (!skipCalc) calcShipPreview();
 }
 function getGroupsFromDOM() {
 var arr = [];
 document.querySelectorAll('#groupRowsContainer .group-row').forEach(function (row) {
 var leader = row.querySelector('.gr-leader').value.trim();
 if (!leader) return;
+var payment = row.querySelector('.gr-payment').value;
+var delivery = row.querySelector('.gr-delivery').value;
 arr.push({
 leader: leader,
-delivery: row.querySelector('.gr-delivery').value,
+delivery: delivery,
 shortage: row.querySelector('.gr-shortage').value,
-payment: row.querySelector('.gr-payment').value,
+payment: payment,
 count: Math.max(0, Math.round(Number(row.querySelector('.gr-count').value || 0))),
-amt: Math.round(Number(row.querySelector('.gr-amt').value || 0))
+amt: Math.round(Number(row.querySelector('.gr-amt').value || 0)),
+collector: payment === '已收款' ? row.querySelector('.gr-collector').value : '',
+paidDate: payment === '已收款' ? (row.dataset.paidDate || document.getElementById('globalDate').value) : '',
+shippingFee: delivery === '宅配' ? Math.max(0, Math.round(Number(row.querySelector('.gr-shipfee').value || 0))) : 0,
+shippingPayer: delivery === '宅配' ? row.querySelector('.gr-shippayer').value : ''
 });
 });
 return arr;
@@ -1180,7 +1224,9 @@ var seg = part.trim().split('|').map(function (x) { return x.trim(); });
 if (seg.length >= 4 && seg[0]) {
 var m = (seg[4] || '').match(/(\d+)\s*件\s*\/\s*\$?\s*(-?\d+)/);
 arr.push({ leader: seg[0], delivery: seg[1], shortage: seg[2], payment: seg[3],
-count: m ? Number(m[1]) : 0, amt: m ? Number(m[2]) : 0 });
+count: m ? Number(m[1]) : 0, amt: m ? Number(m[2]) : 0,
+collector: seg[5] || '', paidDate: seg[6] || '',
+shippingFee: Math.max(0, Math.round(Number(seg[7]) || 0)), shippingPayer: seg[8] || '' });
 }
 });
 return arr;
@@ -2343,6 +2389,7 @@ loadData(dateStr);
 
 function renderSummaryUI() {
 renderShortage();
+renderGroupAccount();
 var ships = appState.shippingRows;
 var prawns = appState.prawnRows;
 renderUncheckedDates();
@@ -2484,13 +2531,14 @@ msg += '• ' + c.name + '：' + c.count + ' 件 (' + money(c.amt) + ')\n';
 });
 }
 msg += '━━━━━━━━━━━━━━\n';
-msg += '🤝 團購出貨狀況：\n';
 if (groupLines.length) {
+var paidN = groupLines.filter(function (g) { return g.payment === '已收款'; }).length;
+msg += '🤝 團購出貨狀況：共 ' + groupLines.length + ' 間（已收款 ' + paidN + ' 間 / 未收款 ' + (groupLines.length - paidN) + ' 間）\n';
 groupLines.forEach(function (g) {
-msg += '▪️' + g.leader + ' ' + g.shortage + ' ' + g.payment + ' (' + g.delivery + ')\n';
+msg += '▪️' + g.leader + ' ' + g.shortage + ' ' + (g.payment === '已收款' ? '已收款' : '🔴未收款') + ' (' + g.delivery + ')\n';
 });
 } else {
-msg += '今日無團購\n';
+msg += '🤝 團購出貨狀況：今日無團購出貨\n';
 }
 msg += '━━━━━━━━━━━━━━\n';
 msg += '🦐 每日浮動進貨成本：' + money(purchaseAmt) + '\n';
@@ -2523,7 +2571,11 @@ var isStaff = k!== '公司零用金' && k!== '月結/平台扣款' && staff.inde
 return k + (isStaff? '代墊': '') + ' ' + money(m[k]);
 }).join('｜') + '\n';
 }
-var shipPay = payerLine(ships, '💵 運費付款明細：');
+var shipPayRows = ships.filter(function (r) { return r.method !== '團購'; }).map(function (r) { return { payer: r.payer, totalAmt: r.totalAmt }; });
+groupLines.forEach(function (g) {
+if (g.shippingFee > 0) shipPayRows.push({ payer: g.shippingPayer || '未填付款人', totalAmt: g.shippingFee });
+});
+var shipPay = payerLine(shipPayRows, '💵 運費付款明細：');
 var prawnPay = payerLine(prawns, '🦐 進貨付款明細：');
 if (shipPay || prawnPay) {
 msg += '━━━━━━━━━━━━━━\n' + shipPay + prawnPay;
@@ -2538,11 +2590,150 @@ msg += '\n━━━━━━━━━━━━━━\n' + buildShortageLineText(
 } else {
 msg += '\n━━━━━━━━━━━━━━\n缺貨：';
 }
+if (appState.config && appState.config.groupRemind !== false) {
+var unpaidAll = (appState.groupAccount || []).filter(function (g) { return g.payment !== '已收款' && g.shipDate <= appState.dateStr; });
+if (unpaidAll.length) {
+msg += '\n━━━━━━━━━━━━━━\n🚨 團購未收款 / 追帳提醒：\n';
+unpaidAll.forEach(function (g) {
+var days = shortageDaysAgo(g.shipDate, appState.dateStr);
+msg += '• ' + g.leader + '（' + g.shipDate.slice(5).replace('-', '/') + '出貨' + (days > 0 ? '，已未收 ' + days + ' 天' : '，尚未收款') + '）\n';
+});
+msg = msg.replace(/\n+$/, '');
+}
+}
 msg = msg.replace(/\n+$/, '');
 document.getElementById('linePreviewMsg').innerText = msg;
 document.getElementById('lineShareBtn').href = 'https://line.me/R/share?text=' + encodeURIComponent(msg);
 }
 
+
+// ---------- 團購帳務 v2.6.0 ----------
+function groupUnpaid() {
+return (appState.groupAccount || []).filter(function (g) { return g.payment !== '已收款'; });
+}
+function onGroupRemindToggle(chk) {
+var enabled = !!chk.checked;
+if (appState.config) appState.config.groupRemind = enabled;
+renderSummaryUI();
+api('setGroupRemind', { payload: { enabled: enabled } }).then(function () {
+showToast(enabled ? '大群組追帳提醒已開啟（所有人同步）' : '大群組追帳提醒已關閉（所有人同步）', 'success');
+}).catch(function (e) { showToast('開關儲存失敗：' + e.message, 'warn'); });
+}
+function setGroupAdminRange(r) { appState.groupAdminRange = r; renderGroupAccount(); }
+function markGroupPaid(recordId, leader) {
+var staff = (appState.config && appState.config.staffList) || [];
+var opts = staff.concat(['公司轉帳', '老闆自收']);
+var pick = prompt('「' + leader + '」標記已收款\n收款方式／代收人（輸入編號）：\n' +
+opts.map(function (n, i) { return (i + 1) + '. ' + n; }).join('\n'));
+if (pick === null) return;
+var collector = opts[Number(pick) - 1] || pick.trim();
+if (!collector) { showToast('請選收款方式／代收人', 'warn'); return; }
+api('markGroupPaid', { payload: { recordId: recordId, leader: leader, collector: collector, paidDate: appState.dateStr } })
+.then(function (res) {
+appState.groupAccount = res.groupAccount || [];
+showToast('✅ ' + leader + ' 已銷帳（' + collector + '）', 'success');
+loadData(appState.dateStr, true);
+}).catch(function (e) { showToast('銷帳失敗：' + e.message, 'warn'); });
+}
+function renderGroupAccount() {
+var listEl = document.getElementById('groupUnpaidList');
+var adminCard = document.getElementById('groupAdminCard');
+if (!listEl) return;
+var unpaid = groupUnpaid();
+var admin = isAdmin();
+if (!unpaid.length) {
+listEl.innerHTML = '<div style="color:var(--muted);font-size:13px">目前沒有未收款團購（2026-12-01 起追帳）</div>';
+} else {
+listEl.innerHTML = unpaid.map(function (g) {
+var days = shortageDaysAgo(g.shipDate, appState.dateStr);
+return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">' +
+'<div style="flex:1"><b>' + esc(g.leader) + '</b> <small>' + g.shipDate.slice(5).replace('-', '/') + '出貨' +
+(days > 0 ? '・已未收 ' + days + ' 天' : '・尚未收款') + (admin ? '・' + money(g.amt) : '') + '</small></div>' +
+'<button class="btn-small" onclick="markGroupPaid(\'' + esc(g.recordId) + '\',\'' + esc(g.leader) + '\')">✅ 標記已收款</button></div>';
+}).join('');
+}
+if (!adminCard) return;
+adminCard.classList.toggle('hidden', !admin);
+if (!admin) return;
+var all = appState.groupAccount || [];
+var inRange = all.filter(function (g) {
+return appState.groupAdminRange === 'month'
+? g.shipDate.slice(0, 7) === appState.dateStr.slice(0, 7)
+: g.shipDate === appState.dateStr;
+});
+var total = 0, paidAmt = 0, unpaidAmt = 0;
+inRange.forEach(function (g) {
+total += g.amt;
+if (g.payment === '已收款') paidAmt += g.amt; else unpaidAmt += g.amt;
+});
+// 當日現金流以收款日為主（舊資料無收款日 fallback 出貨日）
+var cashStaff = {}, cashCompany = {}, cashDetail = [];
+all.forEach(function (g) {
+if (g.payment !== '已收款') return;
+var effDate = g.paidDate || g.shipDate;
+if (effDate !== appState.dateStr) return;
+var isCompany = g.collector === '公司轉帳' || g.collector === '老闆自收';
+var bucket = isCompany ? cashCompany : cashStaff;
+var key = g.collector || '未填代收人';
+bucket[key] = (bucket[key] || 0) + g.amt;
+cashDetail.push(g);
+});
+var shipAdvance = {};
+all.forEach(function (g) {
+if (g.shipDate === appState.dateStr && g.shippingFee > 0) {
+var k = g.shippingPayer || '未填付款人';
+shipAdvance[k] = (shipAdvance[k] || 0) + g.shippingFee;
+}
+});
+function bucketHtml(title, bucket) {
+var keys = Object.keys(bucket);
+return '<div style="margin-top:8px"><b>' + title + '</b><br>' +
+(keys.length ? keys.map(function (k) { return esc(k) + '：' + money(bucket[k]); }).join('<br>') : '<span style="color:var(--muted)">無</span>') + '</div>';
+}
+var html = '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+[['團購總營收', total, ''], ['已收款金額', paidAmt, ''], ['未收款（應收）', unpaidAmt, 'color:#b91c1c']].map(function (c) {
+return '<div style="flex:1;min-width:100px;border:1px solid var(--border);border-radius:10px;padding:10px"><small>' + c[0] + '</small><br><b style="font-size:20px;' + c[2] + '">' + money(c[1]) + '</b></div>';
+}).join('') + '</div>';
+html += '<div style="margin-top:10px"><b>待追帳明細</b>' +
+(unpaid.length ? unpaid.map(function (g) {
+var days = shortageDaysAgo(g.shipDate, appState.dateStr);
+return '<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)"><div style="flex:1">' +
+g.shipDate.slice(5).replace('-', '/') + ' ' + esc(g.leader) + '・' + days + ' 天・<b>' + money(g.amt) + '</b></div>' +
+'<button class="btn-small" onclick="markGroupPaid(\'' + esc(g.recordId) + '\',\'' + esc(g.leader) + '\')">✅ 標記已收款</button></div>';
+}).join('') : '<br><span style="color:var(--muted)">無</span>') + '</div>';
+html += '<div style="margin-top:10px"><b>今日收款現金流（依收款日）</b>' +
+(cashDetail.length ? cashDetail.map(function (g) {
+var late = g.paidDate && g.paidDate !== g.shipDate;
+return '<div>' + esc(g.leader) + ' ' + money(g.amt) + '（' + esc(g.collector || '未填代收人') + '）' +
+(late ? ' <span style="color:#b45309">(補收 ' + g.paidDate.slice(5).replace('-', '/') + ')</span>' : '') + '</div>';
+}).join('') : '<br><span style="color:var(--muted)">今日無收款</span>') + '</div>';
+html += bucketHtml('📥 員工代收現金（需繳回）', cashStaff);
+html += bucketHtml('🏦 公司轉帳／老闆自收（已入帳）', cashCompany);
+html += bucketHtml('📤 員工代墊運費（團購宅配）', shipAdvance);
+document.getElementById('groupAdminBody').innerHTML = html;
+}
+function copyGroupAdminReport() {
+var all = appState.groupAccount || [];
+var lines = ['💰 團購營收與對帳（' + appState.dateStr + '）'];
+var total = 0, paidAmt = 0, unpaidAmt = 0;
+all.filter(function (g) { return g.shipDate === appState.dateStr; }).forEach(function (g) {
+total += g.amt;
+if (g.payment === '已收款') paidAmt += g.amt; else unpaidAmt += g.amt;
+lines.push('■ ' + g.leader + ' ' + money(g.amt) + ' ' + g.payment + (g.collector ? '（' + g.collector + '）' : ''));
+});
+lines.push('總營收 ' + money(total) + '／已收 ' + money(paidAmt) + '／未收 ' + money(unpaidAmt));
+var unpaid = groupUnpaid();
+if (unpaid.length) {
+lines.push('🚨 待追帳：');
+unpaid.forEach(function (g) {
+lines.push('• ' + g.leader + '（' + g.shipDate.slice(5).replace('-', '/') + '出貨）' + money(g.amt));
+});
+}
+var text = lines.join('\n');
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(text).then(function () { showToast('已複製含金額報表', 'success'); });
+} else { prompt('複製以下報表', text); }
+}
 
 // ---------- 缺貨／叫貨跨日待辦（v2.5.0 方案A） ----------
 function selectShortageCond(v, btn) {
