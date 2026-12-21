@@ -742,6 +742,7 @@ try { sessionStorage.removeItem('shipping_admin_pin'); } catch (e) {}
 clearAdminIdleTimer();
 updateAdminBtn();
 renderSummaryUI();
+if (appState.trendData) renderTrend(appState.trendData);
 showToast(auto
 ? '⏰ 管理模式已閒置 15 分鐘，自動鎖定；核對、刪除、編輯按鈕已隱藏。'
 : '已鎖定管理模式，核對、刪除、編輯按鈕已隱藏。', 'info');
@@ -814,6 +815,7 @@ try { sessionStorage.setItem('shipping_admin_pin', pin);} catch (e) {}
 updateAdminBtn();
 resetAdminIdleTimer();
 renderSummaryUI();
+if (appState.trendData) renderTrend(appState.trendData);
 closePinModal();
 showToast('✅ 管理模式已解鎖，可核對、刪除、編輯。', 'success');
 }).catch(function (err) {
@@ -2408,9 +2410,12 @@ subs = Object.keys(bm).map(function (b) { return bm[b];});
 }
 var subEl = document.getElementById('batchSubtotalContainer');
 if (subEl) {
+var groupAmtByBatch = {};
+ships.forEach(function (sh) { if (sh.method === '團購') groupAmtByBatch[sh.batch || '未標批次'] = (groupAmtByBatch[sh.batch || '未標批次'] || 0) + sh.totalAmt; });
 subEl.innerHTML = subs.length? subs.map(function (x) {
-return '<div class="bs"><span>' + esc(x.batch) + '合計</span><b>' +
-x.count + ' 件 / ' + money(x.amt) + '</b><span>' + x.records + ' 筆</span></div>';
+var showAmt = isAdmin() ? x.amt : x.amt - (groupAmtByBatch[x.batch] || 0);
+return '<div class="bs"><span>' + esc(x.batch) + '合計' + (isAdmin() ? '' : '（不含團購貨款）') + '</span><b>' +
+x.count + ' 件 / ' + money(showAmt) + '</b><span>' + x.records + ' 筆</span></div>';
 }).join(''): '<div style="color:var(--muted);font-size:13px">今日尚無出貨紀錄</div>';
 }
 
@@ -2422,12 +2427,16 @@ batchEl.innerHTML = ships.map(function (s) {
 var isCamp = s.channel === '露營';
 var title = '\u3010' + esc(s.batch || '未標批次') + '\u3011' + esc(channelDisplay(s));
 var details = tierDetailList(s);
+var hideGroupAmt = s.method === '團購' && !isAdmin();
+var groupDetailText = hideGroupAmt
+? parseGroupDetail(s.detail).map(function (g) { return g.leader + '｜' + g.delivery + '｜' + g.shortage + '｜' + g.payment; }).join('；')
+: s.detail;
 return '<div class="batch-item ' + (isCamp? 'camp': '') + (s.status === '已確認'? ' confirmed': '') + '">' +
 '<div class="batch-head"><span>' + title + statusTagHtml(s) + '</span>' +
-'<span>' + s.totalCount + ' 件 / ' + money(s.totalAmt) + '</span></div>' +
+'<span>' + s.totalCount + ' 件' + (hideGroupAmt ? ' / 🔒金額' : ' / ' + money(s.totalAmt)) + '</span></div>' +
 (details.length? '<div>明細：' + esc(details.join('、')) + '</div>': '') +
 (s.method === '黑貓宅配'? '<div>溫層：' + esc(s.channel === '露營'? '露營（獨立統計）': (s.tempZone || '冷凍')) + '</div>': '') +
-(s.detail? '<div>明細：' + esc(s.detail) + '</div>': '') +
+(groupDetailText? '<div>明細：' + esc(groupDetailText) + '</div>': '') +
 '<div style="color:var(--muted);margin-top:2px">經手：' + esc(s.handler) + ' ｜ 付款：' + esc(s.payer) +
 (s.note? ' ｜ 備註：' + esc(s.note): '') + '</div>' +
 recordActionsHtml('ship', s) + '</div>';
@@ -3493,7 +3502,7 @@ groupEl.innerHTML = groupRank.length
 ? '<table class="trend"><tr><th>團主</th><th>團數</th><th>件數</th><th>金額</th><th>狀態</th></tr>' +
 sortGroupRanking(groupRank).map(function (x) {
 return '<tr><td>' + esc(x.leader) + '</td><td>' + x.groups + ' 團</td><td>' +
-x.count + ' 件</td><td>' + money(x.amt) + '</td><td>' + groupStatusHtml(x) +
+x.count + ' 件</td><td>' + (isAdmin() ? money(x.amt) : '🔒') + '</td><td>' + groupStatusHtml(x) +
 '</td></tr>';
 }).join('') + '</table>'
 : '<div style="color:var(--muted);font-size:13px">此區間尚無團購紀錄</div>';
