@@ -203,6 +203,7 @@
 .bc-badge{background:var(--primary);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap}
 .bc-check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:10px 0 4px;cursor:pointer}
 .bc-check input{width:20px;height:20px}
+.gr-label{flex:0 0 52px;font-size:14px;font-weight:700;color:var(--muted);align-self:center}
 .bc-split-box{margin-top:10px;background:#fff8e1;border:1px solid #f9ab00;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6}
 .bc-split-box .btn-small{margin-top:6px;white-space:normal;text-align:left}
 .bc-other-note{font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
@@ -258,7 +259,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.2</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.3</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -399,8 +400,8 @@
 
   <div class="card">
     <div class="card-title">3. 經手人與付款人</div>
-    <div class="input-row"><label>經手人 / 填表人（必選）</label><div class="pill-group" id="shipHandlerPills"></div></div>
-    <div class="input-row"><label>付款人（必選，誰付錢給貨運行）</label><div class="pill-group" id="shipPayerPills"></div></div>
+    <div class="input-row"><label id="shipHandlerLabel">經手人 / 填表人（必選）</label><div class="pill-group" id="shipHandlerPills"></div></div>
+    <div class="input-row" id="shipPayerRow"><label>付款人（必選，誰付錢給貨運行）</label><div class="pill-group" id="shipPayerPills"></div></div>
     <div class="input-row" style="margin-bottom:0"><label>備註（選填）</label>
       <input type="text" id="shipNote" class="form-control" placeholder="例如：大榮寄台中、急件"></div>
   </div>
@@ -1113,6 +1114,10 @@ document.getElementById('blackCatBox').classList.toggle('hidden', method !== '�
 document.getElementById('familyBox').classList.toggle('hidden', method !== '全家');
 document.getElementById('clientsBox').classList.toggle('hidden', method !== '大榮貨運');
 document.getElementById('groupsBox').classList.toggle('hidden', method !== '團購');
+// 團購的收款人/送貨人在團購單內填，這裡不再要求付款人，經手人改選填
+document.getElementById('shipPayerRow').classList.toggle('hidden', method === '團購');
+document.getElementById('shipHandlerLabel').innerText = method === '團購'
+? '填表人（選填，沒選會帶收款人或送貨人）' : '經手人 / 填表人（必選）';
 // 來源列只有黑貓宅配與親送顯示（官網/蝦皮/露營/其他）；全家/大榮/團購隱藏
 var channelBox = document.getElementById('channelBox');
 if (channelBox) channelBox.classList.toggle('hidden', ['黑貓宅配', '親送'].indexOf(method) < 0);
@@ -1163,6 +1168,52 @@ if (m) arr.push({ name: m[1].trim(), count: Number(m[2]), amt: Number(m[3]) });
 });
 return arr;
 }
+// ===== 團購缺貨內容與送貨人（v2.7.3）=====
+// 後端明細字串格式固定、不收新欄位，因此存在備註尾端：〔團購:團主｜缺:內容｜送:人名〕，依團購單順序一張一段。
+var GROUP_DRIVERS = ['建賢', '浚豪', '旻訓', '宅配公司'];
+var GROUP_TAG_RE = /\s*〔團購:([^〔〕]*)〕/g;
+function groupTagText(v) { return String(v || '').replace(/[〔〕｜\r\n]/g, ' ').trim(); }
+function composeGroupNote(note, groups) {
+var base = stripGroupTags(note);
+if (!groups.some(function (g) { return g.shortageNote || g.driver; })) return base;
+return (base ? base + ' ' : '') + groups.map(function (g) {
+return '〔團購:' + groupTagText(g.leader) + (g.shortageNote ? '｜缺:' + groupTagText(g.shortageNote) : '') +
+(g.driver ? '｜送:' + groupTagText(g.driver) : '') + '〕';
+}).join('');
+}
+function stripGroupTags(note) { return String(note || '').replace(GROUP_TAG_RE, '').trim(); }
+function groupsFromRecord(s) {
+var groups = parseGroupDetail(s.detail), tags = [];
+String(s.note || '').replace(GROUP_TAG_RE, function (all, body) {
+var seg = body.split('｜'), t = { leader: seg[0], shortageNote: '', driver: '' };
+seg.slice(1).forEach(function (x) {
+if (x.indexOf('缺:') === 0) t.shortageNote = x.slice(2);
+else if (x.indexOf('送:') === 0) t.driver = x.slice(2);
+});
+tags.push(t);
+return all;
+});
+groups.forEach(function (g, i) {
+var t = tags[i];
+if (!t || t.leader !== groupTagText(g.leader)) t = tags.filter(function (x) { return x.leader === groupTagText(g.leader); })[0];
+g.shortageNote = t && g.shortage === '有缺貨' ? t.shortageNote : '';
+g.driver = t ? t.driver : '';
+});
+return groups;
+}
+function groupShortageText(g) { return g.shortage + (g.shortageNote ? '：' + g.shortageNote : ''); }
+function groupHandler(groups) {
+var staff = (appState.config && appState.config.staffList) || [];
+if (appState.shipForm.handler) return appState.shipForm.handler;
+for (var i = 0; i < groups.length; i++) if (staff.indexOf(groups[i].collector) >= 0) return groups[i].collector;
+for (var j = 0; j < groups.length; j++) if (groups[j].driver && groups[j].driver !== '宅配公司') return groups[j].driver;
+return '未填';
+}
+function groupPayer(groups) {
+if (appState.editingShipId && appState.shipForm.payer) return appState.shipForm.payer; // 舊紀錄的付款人保留
+for (var i = 0; i < groups.length; i++) if (groups[i].shippingFee > 0 && groups[i].shippingPayer) return groups[i].shippingPayer;
+return '-';
+}
 function addGroupRow(data) {
 data = data || {};
 var div = document.createElement('div');
@@ -1171,11 +1222,13 @@ div.innerHTML =
 '<div class="dyn-line"><input type="text" class="gr-leader form-control" placeholder="團主" oninput="calcShipPreview()">' +
 '<button class="btn-del" aria-label="刪除這張團購單" onclick="this.closest(\'.dyn-row\').remove();calcShipPreview()">✕</button></div>' +
 '<div class="dyn-line"><select class="gr-delivery form-control" onchange="groupRowSync(this)"><option>宅配</option><option>自取</option><option>親送</option></select>' +
-'<select class="gr-shortage form-control" onchange="calcShipPreview()"><option>無缺貨</option><option>有缺貨</option></select>' +
+'<select class="gr-shortage form-control" onchange="groupRowSync(this)"><option>無缺貨</option><option>有缺貨</option></select>' +
 '<select class="gr-payment form-control" onchange="groupRowSync(this)"><option>已收款</option><option>未收款</option></select></div>' +
+'<div class="dyn-line gr-shortnote-line"><input type="text" class="gr-shortnote form-control" placeholder="缺什麼？例如：軟絲 2 包" oninput="calcShipPreview()"></div>' +
 '<div class="dyn-line"><input type="number" inputmode="numeric" class="gr-count form-control" placeholder="件數(選填)" onfocus="this.select()" oninput="calcShipPreview()">' +
 '<input type="number" inputmode="numeric" class="gr-amt form-control" placeholder="團購貨款金額（收入，不顯示大群組）" onfocus="this.select()" oninput="calcShipPreview()"></div>' +
-'<div class="dyn-line gr-collector-line"><select class="gr-collector form-control"></select></div>' +
+'<div class="dyn-line gr-collector-line"><label class="gr-label">收款人</label><select class="gr-collector form-control" onchange="calcShipPreview()"></select></div>' +
+'<div class="dyn-line gr-driver-line"><label class="gr-label">送貨人</label><select class="gr-driver form-control" onchange="calcShipPreview()"></select></div>' +
 '<div class="gr-unpaid-hint" style="font-size:12px;color:#b91c1c">⚠️ 儲存後將自動進入「未收款追帳清單」</div>' +
 '<div class="dyn-line gr-shipfee-line"><input type="number" inputmode="numeric" class="gr-shipfee form-control" placeholder="團購運費（支出，選填）" onfocus="this.select()" oninput="calcShipPreview()">' +
 '<select class="gr-shippayer form-control"></select></div>';
@@ -1188,8 +1241,14 @@ div.querySelector('.gr-count').value = data.count || '';
 div.querySelector('.gr-amt').value = data.amt || '';
 var staff = (appState.config && appState.config.staffList) || [];
 var colSel = div.querySelector('.gr-collector');
-colSel.innerHTML = '<option value="">收款方式／代收人</option>' + staff.concat(['公司轉帳', '老闆自收']).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+colSel.innerHTML = '<option value="">請選收款人／收款方式</option>' + staff.concat(['公司轉帳', '老闆自收']).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
 if (data.collector) colSel.value = data.collector;
+var driverSel = div.querySelector('.gr-driver');
+var drivers = GROUP_DRIVERS.slice();
+if (data.driver && drivers.indexOf(data.driver) < 0) drivers.push(data.driver);
+driverSel.innerHTML = '<option value="">請選送貨人</option>' + drivers.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+if (data.driver) driverSel.value = data.driver;
+div.querySelector('.gr-shortnote').value = data.shortageNote || '';
 var paySel = div.querySelector('.gr-shippayer');
 paySel.innerHTML = '<option value="">運費代墊人</option>' + staff.concat(['月結/平台扣款']).map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
 if (data.shippingPayer) paySel.value = data.shippingPayer;
@@ -1203,7 +1262,9 @@ var row = el.closest('.group-row'); if (!row) return;
 var paid = row.querySelector('.gr-payment').value === '已收款';
 row.querySelector('.gr-collector-line').classList.toggle('hidden', !paid);
 row.querySelector('.gr-unpaid-hint').classList.toggle('hidden', paid);
+row.querySelector('.gr-shortnote-line').classList.toggle('hidden', row.querySelector('.gr-shortage').value !== '有缺貨');
 var delivery = row.querySelector('.gr-delivery').value;
+row.querySelector('.gr-driver-line').classList.toggle('hidden', delivery === '自取');
 row.querySelector('.gr-shipfee-line').classList.toggle('hidden', delivery !== '宅配');
 if (delivery !== '宅配') row.querySelector('.gr-shipfee').value = '';
 if (!skipCalc) calcShipPreview();
@@ -1219,6 +1280,8 @@ arr.push({
 leader: leader,
 delivery: delivery,
 shortage: row.querySelector('.gr-shortage').value,
+shortageNote: row.querySelector('.gr-shortage').value === '有缺貨' ? row.querySelector('.gr-shortnote').value.trim() : '',
+driver: delivery === '自取' ? '' : row.querySelector('.gr-driver').value,
 payment: payment,
 count: Math.max(0, Math.round(Number(row.querySelector('.gr-count').value || 0))),
 amt: Math.round(Number(row.querySelector('.gr-amt').value || 0)),
@@ -1861,7 +1924,8 @@ if (fc > 0) detail.push(fc + '件×$' + (appState.config.familyPrice || 120));
 getClientsFromDOM().forEach(function (c) { detail.push(c.name + c.count + '件/' + money(c.amt)); });
 } else if (f.method === '團購') {
 getGroupsFromDOM().forEach(function (g) {
-detail.push(g.leader + ' ' + g.shortage + ' ' + g.payment + '(' + g.delivery + ')');
+detail.push(g.leader + ' ' + groupShortageText(g) + ' ' + g.payment + (g.collector ? '/' + g.collector : '') +
+'(' + g.delivery + (g.driver ? '/' + g.driver + '送' : '') + ')');
 });
 } else {
 var oc = Number(document.getElementById('otherCount').value || 0);
@@ -1871,7 +1935,7 @@ if (oa !== 0) detail.push(money(oa));
 }
 parts.push(detail.length ? detail.join('、') : '尚未輸入件數');
 if (f.handler) parts.push('經手 ' + f.handler);
-parts.push(f.payer ? '付款 ' + f.payer : '未選付款人');
+if (f.method !== '團購') parts.push(f.payer ? '付款 ' + f.payer : '未選付款人');
 el.innerText = parts.join('｜');
 }
 
@@ -2003,7 +2067,7 @@ if (!clients.length) clients = [{ name: '', count: s.totalCount, amt: s.totalAmt
 clients.forEach(function (c) { addClientRow(c); });
 }
 if (s.method === '團購') {
-var groups = parseGroupDetail(s.detail);
+var groups = groupsFromRecord(s);
 if (!groups.length) groups = [{ leader: '', count: s.totalCount, amt: s.totalAmt }];
 groups.forEach(function (g) { addGroupRow(g); });
 }
@@ -2016,7 +2080,8 @@ document.getElementById('extraRowsContainer').innerHTML = '';
 clearExtraParseWarning();
 if (isBlackCat) restoreBlackCatFromRecord(s);
 setGlobalHoliday(s.holiday || '平常日');
-document.getElementById('shipNote').value = s.note || '';
+document.getElementById('shipNote').value = s.method === '團購' ? stripGroupTags(s.note) : (s.note || '');
+if (s.method === '團購' && s.handler === '未填') appState.shipForm.handler = '';
 document.getElementById('shipEditBanner').classList.remove('hidden');
 document.getElementById('shipSubmitBtn').innerText = '儲存修改';
 renderConfigUI();
@@ -2047,13 +2112,17 @@ var leader = row.querySelector('.gr-leader').value.trim();
 var count = Math.round(Number(row.querySelector('.gr-count').value || 0));
 var amt = Math.round(Number(row.querySelector('.gr-amt').value || 0));
 if (!leader && (count > 0 || amt !== 0)) err = '請補填團主！';
+if (err || !leader) return;
+if (row.querySelector('.gr-payment').value === '已收款' && !row.querySelector('.gr-collector').value) err = '請選「' + leader + '」的收款人！';
+else if (row.querySelector('.gr-delivery').value !== '自取' && !row.querySelector('.gr-driver').value) err = '請選「' + leader + '」的送貨人！';
 });
 return err;
 }
 function submitShipping() {
 if (!appState.shipForm.batch) { showToast('請點選「出貨批次」（第1批/第2批/第3批/追加）！', 'warn'); return; }
-if (!appState.shipForm.handler) { showToast('請點選「經手人 / 填表人」！', 'warn'); return; }
-if (!appState.shipForm.payer) { showToast('請點選「付款人」（誰付錢給貨運行）！', 'warn'); return; }
+var isGroup = appState.shipForm.method === '團購';
+if (!isGroup && !appState.shipForm.handler) { showToast('請點選「經手人 / 填表人」！', 'warn'); return; }
+if (!isGroup && !appState.shipForm.payer) { showToast('請點選「付款人」（誰付錢給貨運行）！', 'warn'); return; }
 var rowErr = appState.shipForm.method === '大榮貨運' ? validateClientRows()
 : (appState.shipForm.method === '團購' ? validateGroupRows() : '');
 if (rowErr) { showToast(rowErr, 'warn'); return; }
@@ -2068,6 +2137,7 @@ if (appState.shipForm.method === '團購' && !getGroupsFromDOM().length) {
 showToast('請至少填一位團主！', 'warn'); return;
 }
 var bcPayload = buildBlackCatPayload();
+var groupsPayload = getGroupsFromDOM(), noteText = document.getElementById('shipNote').value;
 var payload = {
 date: document.getElementById('globalDate').value,
 holiday: getGlobalHoliday(),
@@ -2076,16 +2146,16 @@ method: appState.shipForm.method,
 channel: appState.shipForm.channel,
 tempZone: normalizeTempZone(appState.shipForm.tempZone),
 clients: getClientsFromDOM(),
-groups: getGroupsFromDOM(),
+groups: groupsPayload,
 tierCounts: bcPayload.tierCounts,
 extras: bcPayload.extras,
 otherCount: appState.shipForm.method === '全家'
 ? document.getElementById('familyCount').value
 : document.getElementById('otherCount').value,
 otherAmt: document.getElementById('otherAmt').value,
-handler: appState.shipForm.handler,
-payer: appState.shipForm.payer,
-note: document.getElementById('shipNote').value,
+handler: isGroup ? groupHandler(groupsPayload) : appState.shipForm.handler,
+payer: isGroup ? groupPayer(groupsPayload) : appState.shipForm.payer,
+note: isGroup ? composeGroupNote(noteText, groupsPayload) : noteText,
 preservedExtraDetail: appState.editExtraPreserved ? appState.editExtraPreserved.detail : '',
 preservedExtraAmt: appState.editExtraPreserved ? appState.editExtraPreserved.amt : 0,
 preservedExtraCount: appState.editExtraPreserved ? appState.editExtraPreserved.count : 0
@@ -2559,16 +2629,23 @@ var title = '\u3010' + esc(s.batch || '未標批次') + '\u3011' + esc(channelDi
 var details = tierDetailList(s);
 var hideGroupAmt = s.method === '團購' && !isAdmin();
 var groupDetailText = hideGroupAmt
-? parseGroupDetail(s.detail).map(function (g) { return g.leader + '｜' + g.delivery + '｜' + g.shortage + '｜' + g.payment; }).join('；')
+? groupsFromRecord(s).map(function (g) { return g.leader + '｜' + g.delivery + '｜' + g.shortage + '｜' + g.payment; }).join('；')
 : s.detail;
+var groupPeople = s.method !== '團購' ? '' : groupsFromRecord(s).filter(function (g) {
+return g.collector || g.driver || g.shortageNote;
+}).map(function (g) {
+return g.leader + (g.shortageNote ? '｜缺：' + g.shortageNote : '') + (g.collector ? '｜收款：' + g.collector : '') + (g.driver ? '｜送貨：' + g.driver : '');
+}).join('；');
+var noteText = s.method === '團購' ? stripGroupTags(s.note) : s.note;
 return '<div class="batch-item ' + (isCamp? 'camp': '') + (s.status === '已確認'? ' confirmed': '') + '">' +
 '<div class="batch-head"><span>' + title + statusTagHtml(s) + '</span>' +
 '<span>' + s.totalCount + ' 件' + (hideGroupAmt ? ' / 🔒金額' : ' / ' + money(s.totalAmt)) + '</span></div>' +
 (details.length? '<div>明細：' + esc(details.join('、')) + '</div>': '') +
 (s.method === '黑貓宅配'? '<div>溫層：' + esc(s.channel === '露營'? '露營（拆欄顯示）': (s.tempZone || '冷凍')) + '</div>': '') +
 (groupDetailText? '<div>明細：' + esc(groupDetailText) + '</div>': '') +
+(groupPeople? '<div><b>' + esc(groupPeople) + '</b></div>': '') +
 '<div style="color:var(--muted);margin-top:2px">經手：' + esc(s.handler) + ' ｜ 付款：' + esc(s.payer) +
-(s.note? ' ｜ 備註：' + esc(s.note): '') + '</div>' +
+(noteText? ' ｜ 備註：' + esc(noteText): '') + '</div>' +
 recordActionsHtml('ship', s) + '</div>';
 }).join('');
 }
@@ -2602,7 +2679,7 @@ var otherLines = {};
 var totalShipCount = 0, handlers = {};
 ships.forEach(function (s) {
 totalShipCount += s.totalCount;
-if (s.handler) handlers[s.handler] = true;
+if (s.handler && s.handler !== '未填') handlers[s.handler] = true;
 if (s.method === '黑貓宅配') {
 bc.count += s.totalCount; bc.amt += s.totalAmt;
 // 露營獨立歸類，不重複計入溫層：露營+冷凍+冷藏+常溫 = 黑貓總件數
@@ -2620,7 +2697,7 @@ if (clients.length) clients.forEach(function (c) { dayunClients.push(c);});
 else dayunClients.push({ name: s.note || '大榮貨運', count: s.totalCount, amt: s.totalAmt});
 } else if (s.method === '團購') {
 groupTotals.count += s.totalCount; groupTotals.amt += s.totalAmt;
-var groups = parseGroupDetail(s.detail);
+var groups = groupsFromRecord(s);
 if (groups.length) groups.forEach(function (g) { groupLines.push(g);});
 else groupLines.push({ leader: s.note || '團購', delivery: '宅配', shortage: '無缺貨', payment: '未收款'});
 } else {
@@ -2681,7 +2758,8 @@ if (groupLines.length) {
 var paidN = groupLines.filter(function (g) { return g.payment === '已收款'; }).length;
 msg += '🤝 團購出貨狀況：共 ' + groupLines.length + ' 間（已收款 ' + paidN + ' 間 / 未收款 ' + (groupLines.length - paidN) + ' 間）\n';
 groupLines.forEach(function (g) {
-msg += '▪️' + g.leader + ' ' + g.shortage + ' ' + (g.payment === '已收款' ? '已收款' : '🔴未收款') + ' (' + g.delivery + ')\n';
+msg += '▪️' + g.leader + ' ' + groupShortageText(g) + ' ' + (g.payment === '已收款' ? '已收款' : '🔴未收款') +
+' (' + g.delivery + (g.driver ? '，送貨：' + g.driver : '') + ')\n';
 });
 } else {
 msg += '🤝 團購出貨狀況：今日無團購出貨\n';
