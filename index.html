@@ -203,6 +203,8 @@
 .bc-badge{background:var(--primary);color:#fff;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:800;white-space:nowrap}
 .bc-check{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;margin:10px 0 4px;cursor:pointer}
 .bc-check input{width:20px;height:20px}
+.bc-split-box{margin-top:10px;background:#fff8e1;border:1px solid #f9ab00;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6}
+.bc-split-box .btn-small{margin-top:6px;white-space:normal;text-align:left}
 .bc-other-note{font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
 </style>
 </head>
@@ -256,7 +258,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.1</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.2</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -301,10 +303,11 @@
     <div id="channelBox">
       <div style="font-size:12px;color:var(--muted);margin-bottom:4px">來源 / 部門（露營另外拆欄，仍計入黑貓總數）：</div>
       <div class="pill-group" id="channelPills">
-        <button class="pill selected" onclick="selectSingle('channel','官網/蝦皮',this)">🛒 官網/蝦皮</button>
-        <button class="pill camp" onclick="selectSingle('channel','露營',this)">🏕️ 露營</button>
-        <button class="pill" onclick="selectSingle('channel','其他',this)">其他</button>
+        <button class="pill selected" data-value="官網/蝦皮" onclick="selectSingle('channel','官網/蝦皮',this)">🛒 官網/蝦皮</button>
+        <button class="pill camp" data-value="露營" onclick="selectSingle('channel','露營',this)">🏕️ 露營</button>
+        <button class="pill" data-value="其他" onclick="selectSingle('channel','其他',this)">其他</button>
       </div>
+      <div id="bcSplitBox" class="bc-split-box hidden"></div>
     </div>
   </div>
 
@@ -1062,6 +1065,7 @@ container.appendChild(btn);
 function selectSingle(field, val, btn) {
 btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected');});
 btn.classList.add('selected');
+if (field === 'channel') switchBcChannel(val);
 appState.shipForm[field] = val;
 if (field === 'channel') updateTempZoneVisibility();
 if (field === 'tempZone') onTempZoneChange(val);
@@ -1090,6 +1094,15 @@ selectSingle('method', method, btn);
 if (['全家', '大榮貨運', '團購'].indexOf(method) >= 0) {
 appState.shipForm.channel = '其他';
 setPillSelected('channelPills', '其他');
+updateTempZoneVisibility();
+}
+// 切回黑貓時，若還有未送出的黑貓件數，來源跟著那批件數回來，避免被全家/團購的「其他」蓋掉
+if (method === '黑貓宅配') {
+var f = ensureBcState();
+if (bcTotals().count > 0 || Object.keys(f.bcStash).length) {
+f.channel = f.bcChannel;
+setPillSelected('channelPills', f.channel);
+} else f.bcChannel = f.channel;
 updateTempZoneVisibility();
 }
 updateMethodBoxes(method);
@@ -1346,7 +1359,94 @@ if (!f.bc) f.bc = {};
 if (!f.legacyTierCounts) f.legacyTierCounts = {};
 if (!f.bcOpen) f.bcOpen = { island: false, special: false };
 if (f.bcIslandFast == null) f.bcIslandFast = false;
+if (!f.bcStash) f.bcStash = {};
+if (!f.bcChannel) f.bcChannel = f.channel;
 return f;
+}
+// ===== 黑貓件數依來源分開記（v2.7.2）=====
+// 畫面上的件數屬於 bcChannel；切換來源時把件數收進 bcStash，送出時每個來源各存一筆，
+// 避免先填官網/蝦皮再切露營，整批被記成露營。
+// 編輯舊紀錄例外：切換來源＝更正那一筆的來源，件數跟著走。
+var BC_CHANNELS = ['官網/蝦皮', '露營', '其他'];
+function clearBcLive() {
+var f = ensureBcState();
+f.bc = {}; f.legacyTierCounts = {}; f.bcIslandFast = false;
+f.bcOpen = { island: false, special: false };
+document.getElementById('extraRowsContainer').innerHTML = '';
+}
+function bcLiveEntry() {
+var f = ensureBcState(), t = bcTotals(), payload = buildBlackCatPayload();
+return {
+channel: f.bcChannel, tempZone: normalizeTempZone(f.tempZone), count: t.count, amt: t.amt,
+tierCounts: payload.tierCounts, extras: payload.extras, detail: bcDetailParts(),
+form: { bc: f.bc, legacyTierCounts: f.legacyTierCounts, bcIslandFast: f.bcIslandFast, bcOpen: f.bcOpen, extraRows: getExtrasFromDOM() }
+};
+}
+function loadBcStash(channel) {
+var f = ensureBcState(), saved = f.bcStash[channel];
+if (!saved) return;
+delete f.bcStash[channel];
+f.tempZone = saved.tempZone;
+f.bc = saved.form.bc; f.legacyTierCounts = saved.form.legacyTierCounts;
+f.bcIslandFast = saved.form.bcIslandFast; f.bcOpen = saved.form.bcOpen;
+saved.form.extraRows.forEach(function (ex) { addExtraRowWith(ex.price, ex.qty, ex.label); });
+syncTempZonePills();
+}
+function switchBcChannel(channel) {
+var f = ensureBcState();
+if (f.method !== '黑貓宅配' || channel === f.bcChannel) return;
+if (!appState.editingShipId) {
+var live = bcLiveEntry();
+if (live.count > 0) f.bcStash[f.bcChannel] = live;
+clearBcLive();
+loadBcStash(channel);
+}
+f.bcChannel = channel;
+renderBlackCat();
+}
+// 件數填好才發現來源選錯：整批移到目前選的來源
+function moveBcStashHere(channel) {
+if (bcTotals().count > 0) return;
+clearBcLive();
+loadBcStash(channel);
+renderBlackCat();
+calcShipPreview();
+}
+function syncTempZonePills() {
+var tz = normalizeTempZone(appState.shipForm.tempZone);
+setPillSelected('tempZonePills', tz === '冷藏' ? '🧊 冷藏' : (tz === '常溫' ? '📦 常溫' : '❄️ 冷凍'));
+}
+function bcEntries() {
+var f = ensureBcState();
+return BC_CHANNELS.concat(f.bcChannel).filter(function (ch, i, arr) { return arr.indexOf(ch) === i; })
+.map(function (ch) { return ch === f.bcChannel ? bcLiveEntry() : f.bcStash[ch]; })
+.filter(function (e) { return e && e.count > 0; });
+}
+function bcEntryTitle(e) { return e.channel + (e.channel === '露營' ? '' : '/' + e.tempZone); }
+function renderBcSplitBox() {
+var box = document.getElementById('bcSplitBox');
+if (!box) return;
+var f = ensureBcState(), others = Object.keys(f.bcStash);
+var show = f.method === '黑貓宅配' && others.length > 0;
+box.classList.toggle('hidden', !show);
+if (!show) { box.innerHTML = ''; return; }
+var entries = bcEntries(), liveEmpty = bcTotals().count <= 0;
+box.innerHTML = '<b>' + (entries.length > 1 ? '這次會依來源分成 ' + entries.length + ' 筆送出：' : '已保留先前填的件數：') + '</b>' +
+entries.map(function (e) {
+return '<div>' + esc(bcEntryTitle(e)) + '：' + e.count + ' 件 / ' + money(e.amt) + '</div>';
+}).join('') +
+(liveEmpty ? '<div>現在點的件數會記到「' + esc(f.bcChannel) + '」。</div>' + others.map(function (ch) {
+return '<button type="button" class="btn-small" onclick="moveBcStashHere(\'' + esc(ch) + '\')">來源選錯？把' + esc(ch) + '的 ' +
+f.bcStash[ch].count + ' 件改成' + esc(f.bcChannel) + '</button>';
+}).join(' ') : '');
+}
+function bcDetailParts() {
+var detail = [];
+bcItems().forEach(function (it) { detail.push(it.label + '$' + it.price + '×' + it.qty); });
+bcLegacyItems().forEach(function (it) { detail.push('舊費率$' + it.price + '×' + it.qty); });
+getExtrasFromDOM().forEach(function (ex) { detail.push((ex.label || '特殊') + '$' + ex.price + '×' + ex.qty); });
+if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
+return detail;
 }
 function bcQty(cat, size) { return Number(ensureBcState().bc[cat + '_' + size] || 0); }
 function setBcQty(cat, size, qty) {
@@ -1714,8 +1814,7 @@ function calcShipPreview() {
 if (!appState.config) return;
 var count = 0, amt = 0;
 if (appState.shipForm.method === '黑貓宅配') {
-var bt = bcTotals();
-count = bt.count; amt = bt.amt;
+bcEntries().forEach(function (e) { count += e.count; amt += e.amt; });
 updateBcHeads();
 } else if (appState.shipForm.method === '全家') {
 count = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
@@ -1737,6 +1836,7 @@ amt = Number(document.getElementById('otherAmt').value || 0);
 document.getElementById('shipPreviewCount').innerText = count;
 document.getElementById('shipPreviewAmt').innerText = money(amt);
 updateShipDetailPreview();
+renderBcSplitBox();
 if (!appState.suppressShortcutHide) hideSummaryShortcuts();
 }
 function updateShipDetailPreview() {
@@ -1744,16 +1844,16 @@ var el = document.getElementById('shipDetailPreview');
 if (!el || !appState.config) return;
 var f = appState.shipForm;
 var parts = [];
+var split = f.method === '黑貓宅配' && Object.keys(ensureBcState().bcStash).length > 0;
 parts.push(f.batch || '未選批次');
-parts.push(f.method === '黑貓宅配'
+parts.push(split ? '黑貓' : f.method === '黑貓宅配'
 ? '黑貓(' + f.channel + (f.channel === '露營' ? '' : '/' + normalizeTempZone(f.tempZone)) + ')'
 : (f.channel === '露營' ? f.method + '(露營)' : f.method));
 var detail = [];
-if (f.method === '黑貓宅配') {
-bcItems().forEach(function (it) { detail.push(it.label + '$' + it.price + '×' + it.qty); });
-bcLegacyItems().forEach(function (it) { detail.push('舊費率$' + it.price + '×' + it.qty); });
-getExtrasFromDOM().forEach(function (ex) { detail.push((ex.label || '特殊') + '$' + ex.price + '×' + ex.qty); });
-if (appState.editExtraPreserved) detail.push('保留追加' + money(appState.editExtraPreserved.amt));
+if (split) {
+bcEntries().forEach(function (e) { detail.push('[' + bcEntryTitle(e) + '] ' + e.detail.join('、')); });
+} else if (f.method === '黑貓宅配') {
+detail = bcDetailParts();
 } else if (f.method === '全家') {
 var fc = Math.max(0, Math.round(Number(document.getElementById('familyCount').value || 0)));
 if (fc > 0) detail.push(fc + '件×$' + (appState.config.familyPrice || 120));
@@ -1804,6 +1904,7 @@ function resetShipDefaultsAfterEdit() {
 appState.shipForm.method = '黑貓宅配';
 appState.shipForm.channel = '官網/蝦皮';
 appState.shipForm.tempZone = '冷凍';
+appState.shipForm.bcChannel = '官網/蝦皮';
 setPillSelected('tempZonePills', '❄️ 冷凍');
 renderBlackCat();
 document.querySelectorAll('#methodPills .pill').forEach(function (b, i) {
@@ -1823,7 +1924,7 @@ function setPillSelected(containerId, value) {
 var c = document.getElementById(containerId);
 if (!c) return;
 c.querySelectorAll('.pill').forEach(function (b) {
-b.classList.toggle('selected', b.innerText === value);
+b.classList.toggle('selected', (b.dataset.value || b.innerText) === value);
 });
 }
 function cancelEditShip(clearForm) {
@@ -1870,6 +1971,8 @@ appState.shipForm.batch = s.batch || '';
 appState.shipForm.method = s.method;
 appState.shipForm.channel = (!s.channel || s.channel === '-') ? '官網/蝦皮' : s.channel;
 appState.shipForm.tempZone = normalizeTempZone(s.tempZone);
+appState.shipForm.bcChannel = appState.shipForm.channel;
+appState.shipForm.bcStash = {};
 appState.shipForm.handler = s.handler;
 appState.shipForm.payer = s.payer;
 appState.shipForm.tierCounts = {};
@@ -1990,11 +2093,30 @@ preservedExtraCount: appState.editExtraPreserved ? appState.editExtraPreserved.c
 var editing = appState.editingShipId;
 setShareLock(true);
 showLoading(true, editing ? '正在儲存修改…' : '正在儲存出貨紀錄…');
+var entries = !editing && payload.method === '黑貓宅配' ? bcEntries() : [];
+var savedText = [];
+// 依來源逐筆存；每存成一筆就從畫面移除，中途失敗按重試只會補送還沒存的
+function saveEntry(i) {
+var e = entries[i], p = {};
+Object.keys(payload).forEach(function (k) { p[k] = payload[k]; });
+p.channel = e.channel; p.tempZone = e.tempZone;
+p.tierCounts = e.tierCounts; p.extras = e.extras;
+return api('saveShipping', { payload: p }).then(function (res) {
+savedText.push(e.channel + ' ' + e.count + ' 件');
+if (i + 1 >= entries.length) return res;
+if (e.channel === appState.shipForm.bcChannel) resetBlackCat();
+else delete appState.shipForm.bcStash[e.channel];
+applySummary(res, true);
+setShareLock(true);
+return saveEntry(i + 1);
+});
+}
 var req = editing
 ? api('editShipping', { id: editing, payload: payload, pin: appState.adminPin })
-: api('saveShipping', { payload: payload });
+: (entries.length ? saveEntry(0) : api('saveShipping', { payload: payload }));
 req.then(function (res) {
 hideError();
+appState.shipForm.bcStash = {};
 resetBlackCat();
 document.getElementById('otherCount').value = '';
 document.getElementById('otherAmt').value = '';
@@ -2007,13 +2129,23 @@ document.getElementById('shipNote').value = '';
 cancelEditShip();
 resetBatchPayerShip(); // 批次/付款人回到未選，防下一筆沿用；經手人保留
 if (editing) resetShipDefaultsAfterEdit(); // 編輯存完方式/來源/檔期回預設；新增不重置
+else if (entries.length > 1) { // 分來源送出後回到官網/蝦皮，避免下一批誤記到露營
+appState.shipForm.channel = appState.shipForm.bcChannel = '官網/蝦皮';
+appState.shipForm.tempZone = '冷凍';
+setPillSelected('channelPills', '官網/蝦皮');
+syncTempZonePills();
+updateTempZoneVisibility();
+renderBlackCat();
+}
 applySummary(res, true);
 showLoading(false);
 showSummaryShortcut('ship');
-showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : '✅ 已儲存至雲端！可至「對帳/LINE」查看明細或分享。', 'success');
+showToast(editing ? '✅ 已更新原紀錄（核對狀態重置為未核對）。' : entries.length > 1 ? '✅ 已分成 ' + entries.length + ' 筆儲存：' + savedText.join('、') + '。' : '✅ 已儲存至雲端！可至「對帳/LINE」查看明細或分享。', 'success');
 }).catch(function (err) {
 showLoading(false);
-showError('儲存失敗（尚未存入）：' + err.message, submitShipping);
+showError(savedText.length
+? savedText.join('、') + ' 已存入，其餘尚未存入（按重試只會補送剩下的）：' + err.message
+: '儲存失敗（尚未存入）：' + err.message, submitShipping);
 });
 }
 
