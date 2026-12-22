@@ -942,9 +942,7 @@ if (grc && res.config) grc.checked = res.config.groupRemind !== false;
 document.getElementById('globalDate').value = res.dateStr;
 document.getElementById('weekdayBadge').innerText = res.weekdayStr;
 updateNonTodayBanner(res.dateStr);
-if (res.config && res.config.version) {
-document.getElementById('versionBadge').innerText = res.config.version;
-}
+// 版本徽章以前端為準，不被後端舊版號覆蓋
 var warnEl = document.getElementById('prawnWeekdayWarn');
 if (res.weekdayStr === '週一' || res.weekdayStr === '週三') {
 document.getElementById('warnWeekdayName').innerText = res.weekdayStr;
