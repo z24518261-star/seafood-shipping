@@ -259,7 +259,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.3</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.7.4</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -425,7 +425,7 @@
 <input type="text" id="shortageNote" class="form-control" placeholder="例如：剩2箱"></div>
 <button class="btn-primary" id="shortageAddBtn" onclick="submitShortage()">＋ 登記缺貨</button>
 </div>
-<div class="input-row" style="margin-top:12px"><label>操作人（勾選已叫貨時記錄叫貨人）</label><div class="pill-group" id="shortageOperatorPills"></div></div>
+<div class="input-row" style="margin-top:12px"><label>操作人（勾選已叫貨、移除時記錄是誰）</label><div class="pill-group" id="shortageOperatorPills"></div></div>
 <div id="shortageListShip">載入中…</div>
 </div>
 
@@ -2959,7 +2959,18 @@ navigator.clipboard.writeText(text).then(function () { showToast('已複製含�
 } else { prompt('複製以下報表', text); }
 }
 
-// ---------- 缺貨／叫貨跨日待辦（v2.7.0 打勾版：勾=已叫貨，保留到隔天結束） ----------
+// ---------- 缺貨／叫貨跨日待辦（v2.7.4：勾=已叫貨，一直保留，按「移除」才從清單消失） ----------
+// 移除＝後端狀態「已到貨」（只從清單隱藏，試算表紀錄保留）。
+// 後端 orderedAt 可能是文字「2026-12-21 17:42:31」或日期字串「Mon Dec 21 2026 17:42:31 GMT+0800 (…)」，統一成台灣時間「12/21 17:42」
+function shortageTimeText(v) {
+var text = String(v || '');
+var m = text.match(/^\d{4}-(\d{2})-(\d{2}) (\d{2}:\d{2})/);
+if (m) return m[1] + '/' + m[2] + ' ' + m[3];
+var ms = Date.parse(text.replace(/\s*\(.*\)\s*$/, ''));
+if (isNaN(ms)) return '';
+var iso = new Date(ms + 8 * 3600000).toISOString();
+return iso.slice(5, 7) + '/' + iso.slice(8, 10) + ' ' + iso.slice(11, 16);
+}
 function selectShortageCond(v, btn) {
 btn.parentElement.querySelectorAll('.pill').forEach(function (b) { b.classList.remove('selected');});
 btn.classList.add('selected');
@@ -2982,12 +2993,15 @@ var checked = r.status === '已叫貨';
 var checkbox = '<input type="checkbox" aria-label="已叫貨" style="width:22px;height:22px;flex:none;accent-color:#16a34a" ' +
 (checked ? 'checked ' : '') + (readonly ? 'disabled ' : '') +
 'onchange="toggleShortageOrdered(this,\'' + esc(r.id) + '\')">';
-var statusIcon = checked ? '✅ 已叫貨' : (r.status === '已到貨' ? '✅ 已到貨' : '🔴 待叫貨');
+var orderedText = shortageTimeText(r.orderedAt);
+var statusIcon = checked ? '✅ 已叫貨' : (r.status === '已到貨' ? '✅ 已移除' : '🔴 待叫貨');
 var sub = '負責：' + esc(r.owner) + (r.reporter? ' ｜ 報缺：' + esc(r.reporter): '') +
-(checked? ' ｜ 叫貨人：' + esc(r.orderedBy) + (r.orderedAt? '（' + esc(String(r.orderedAt).slice(5, 16).replace('-', '/')) + '）': ''): '') +
-(r.status === '已到貨'? ' ｜ 已到貨結案': '');
+(r.orderedBy && r.status !== '待叫貨' ? ' ｜ 叫貨人：' + esc(r.orderedBy) + (orderedText? '（' + esc(orderedText) + '）': ''): '') +
+(r.status === '已到貨'? ' ｜ 已從清單移除': '');
+var removeBtn = checked && !readonly ? '<button type="button" style="flex:none;min-height:36px;padding:4px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:#475569;font-size:13px;font-weight:600" ' +
+'onclick="removeShortage(this,\'' + esc(r.id) + '\')">移除</button>' : '';
 return '<div class="batch-item"><div class="batch-head" style="align-items:flex-start;gap:8px">' + checkbox +
-'<span style="flex:1">' + statusIcon + ' ' + head + '</span></div>' +
+'<span style="flex:1">' + statusIcon + ' ' + head + '</span>' + removeBtn + '</div>' +
 '<div style="color:var(--muted);margin-top:2px">' + sub + '</div></div>';
 }
 function shortageListHtml(data) {
@@ -3000,7 +3014,7 @@ data.history.map(function (r) { return shortageItemHtml(r, data.viewDate, true);
 var html = '<div style="font-weight:700;margin:6px 0">🔴 待叫貨（' + data.pending.length + '）</div>';
 html += data.pending.length? data.pending.map(function (r) { return shortageItemHtml(r, data.viewDate, false);}).join('')
 : '<div style="color:var(--muted);font-size:13px">目前沒有待叫貨</div>';
-html += '<div style="font-weight:700;margin:10px 0 6px;color:var(--muted)">✅ 已叫貨（' + data.waiting.length + '，保留到隔天結束）</div>';
+html += '<div style="font-weight:700;margin:10px 0 6px;color:var(--muted)">✅ 已叫貨（' + data.waiting.length + '，按移除才會消失）</div>';
 html += data.waiting.length? data.waiting.map(function (r) { return shortageItemHtml(r, data.viewDate, false);}).join('')
 : '<div style="color:var(--muted);font-size:13px">目前沒有已叫貨</div>';
 return html;
@@ -3019,7 +3033,7 @@ var btn = document.getElementById('shortageAddBtn');
 if (btn) { btn.disabled =!!isHistory; btn.innerText = isHistory? '歷史日期唯讀，回今天才能登記': '＋ 登記缺貨';}
 }
 }
-// LINE 戰報缺貨段（純函式，可測）：待叫貨依負責人分組，已叫貨（今＋昨）另列
+// LINE 戰報缺貨段（純函式，可測）：待叫貨依負責人分組，已叫貨（未移除的）另列
 function buildShortageLineText(data) {
 var lines = ['⚠️ 缺貨／叫貨提醒'];
 if (!data || data.mode === 'history') {
@@ -3050,7 +3064,7 @@ lines.push('');
 lines.push('✅ 已叫貨：');
 ordered.forEach(function (r) {
 lines.push('• ' + r.item + (r.spec? '｜規格：' + r.spec: '') +
-'（已叫貨 - ' + r.orderedBy + (r.orderedAt? '，' + String(r.orderedAt).slice(5, 10).replace('-', '/'): '') + '）');
+'（已叫貨 - ' + r.orderedBy + (shortageTimeText(r.orderedAt)? '，' + shortageTimeText(r.orderedAt).slice(0, 5): '') + '）');
 });
 }
 return lines.join('\n');
@@ -3104,6 +3118,22 @@ btn.disabled = false; btn.innerText = '＋ 登記缺貨';
 function toggleShortageOrdered(chk, id) {
 setShortageStatus(id, chk.checked ? '已叫貨' : '待叫貨', chk);
 }
+// 點兩次才移除：第一次變成「確定移除？」，4 秒沒按就恢復
+function removeShortage(btn, id) {
+if (!(appState.shortage.operator || appState.shipForm.handler)) {
+showToast('請先在缺貨卡選操作人（你的名字）', 'warn'); return;
+}
+if (!btn.dataset.armed) {
+btn.dataset.armed = '1'; btn.innerText = '確定移除？'; btn.style.color = '#dc2626'; btn.style.borderColor = '#dc2626';
+setTimeout(function () {
+if (btn.disabled) return;
+delete btn.dataset.armed; btn.innerText = '移除'; btn.style.color = '#475569'; btn.style.borderColor = '#cbd5e1';
+}, 4000);
+return;
+}
+btn.disabled = true; btn.innerText = '移除中…';
+setShortageStatus(id, '已到貨');
+}
 function setShortageStatus(id, status, chk) {
 var operator = appState.shortage.operator || appState.shipForm.handler;
 if (!operator) {
@@ -3113,10 +3143,11 @@ showToast('請先在缺貨卡選操作人（你的名字）', 'warn'); return;
 if (chk) chk.disabled = true;
 api('setShortageStatus', { id: id, status: status, operator: operator}).then(function (res) {
 appState.shortage.data = res.list;
-showToast(status === '已叫貨'? '✅ 已叫貨，保留到隔天結束。': '🔴 已取消勾選，回到待叫貨。', 'success');
+showToast(status === '已到貨'? '✅ 已從清單移除，試算表紀錄保留。': status === '已叫貨'? '✅ 已叫貨，會留在清單，按「移除」才消失。': '🔴 已取消勾選，回到待叫貨。', 'success');
 renderShortage(); renderSummaryUI();
 }).catch(function (err) {
 if (chk) { chk.checked = status !== '已叫貨'; chk.disabled = false; }
+renderShortage(); // 失敗時把移除鈕還原
 showError('狀態更新失敗：' + err.message, function () { refreshShortageList();});
 });
 }
