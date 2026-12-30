@@ -215,6 +215,32 @@
 .bc-split-box{margin-top:10px;background:#fff8e1;border:1px solid #f9ab00;border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.6}
 .bc-split-box .btn-small{margin-top:6px;white-space:normal;text-align:left}
 .bc-other-note{font-size:12px;color:var(--muted);font-weight:700;margin-top:8px}
+
+/* 全家退貨登記 v2.9.0 */
+@media (max-width:430px){.tab-btn{flex:1 1 auto;font-size:12px;letter-spacing:-.3px;white-space:nowrap}}
+#retNextBtn:disabled{opacity:.3}
+.ret-two{display:flex;gap:8px}.ret-two .input-row{flex:1;min-width:0}
+.ret-kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.ret-kpi{border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.ret-kpi b{display:block;font-size:22px;line-height:1.25}
+.ret-kpi span{font-size:12px;font-weight:700;color:var(--muted)}
+.ret-kpi small{display:block;font-size:12px;color:var(--muted);line-height:1.4}
+.ret-kpi.bad b{color:var(--danger)}
+.ret-chart{display:flex;align-items:flex-end;gap:6px;height:170px;margin-top:6px}
+.ret-col{flex:1;min-width:0;border:0;background:none;padding:0;font:inherit;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;font-size:11px}
+.ret-col b{font-size:13px;color:var(--text)}
+.ret-stack{width:70%;max-width:36px;display:flex;flex-direction:column-reverse;border-radius:3px;overflow:hidden}
+.ret-col.sel .ret-lab{color:#fff;background:var(--primary);border-radius:6px}
+.ret-lab{padding:2px 4px;margin-top:4px;white-space:nowrap}
+.ret-why{border-top:1px solid var(--border);padding:10px 0;font-size:14px}
+.ret-why:first-child{border-top:0}
+.ret-why div:first-child{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ret-why p{margin:3px 0 0;font-size:13px;color:var(--muted);line-height:1.5}
+.ret-row{border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:14px;line-height:1.55}
+.ret-row .top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.ret-row .sub{color:var(--muted);font-size:13px}
+.ret-row select{width:100%;margin-top:6px;padding:9px;border:1px solid #f9ab00;border-radius:8px;font-size:14px;background:#fffdf5;color:var(--text)}
+.ret-row .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -277,7 +303,7 @@
 
 
 <header>
-  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.8.0</span></span></h1>
+  <h1><span>📦 每日出貨 &amp; 進貨成本</span><span style="display:flex;gap:6px;align-items:center"><button class="admin-btn" id="adminBtn" onclick="toggleAdmin()">🔒 管理</button><span class="version-badge" id="versionBadge">v2.9.0</span></span></h1>
   <div class="date-bar">
     <span style="font-size:13px">作業日期：</span>
     <input type="date" id="globalDate" onchange="onDateChange()">
@@ -293,6 +319,7 @@
   <button class="tab-btn" onclick="switchTab('prawn', this)">🦐 進貨成本</button>
   <button class="tab-btn" onclick="switchTab('summary', this)">📊 對帳/LINE</button>
   <button class="tab-btn" onclick="switchTab('trend', this)">📈 趨勢</button>
+  <button class="tab-btn" onclick="switchTab('returns', this)">↩️ 退貨</button>
 </div>
 
 <!-- 分頁 1：宅配 / 出貨登記 -->
@@ -382,6 +409,7 @@
     <div class="input-row"><label>或直接輸入件數</label>
       <input type="number" inputmode="numeric" id="familyCount" class="form-control" placeholder="例如：31" onfocus="this.select()" onblur="normalizeNumericInput(this,false)" oninput="calcShipPreview()"></div>
     <div id="familyAmtPreview" style="text-align:center;font-weight:700"></div>
+    <div style="text-align:center;margin-top:10px"><button class="btn-small" onclick="goReturnsTab()">↩️ 全家有退件回來？點這裡登記</button></div>
   </div>
 
   <div id="clientsBox" class="card hidden">
@@ -606,6 +634,44 @@
   </div>
 </div>
 
+<!-- 分頁 5：全家退貨登記 -->
+<div id="tab-returns" class="container hidden">
+  <div id="retEditBanner" class="edit-banner hidden"><span>✏️ 修改模式：儲存後會更新原紀錄</span><button class="btn-small" onclick="resetReturnForm()">取消修改</button></div>
+  <div class="card" id="retFormCard">
+    <div class="card-title"><span>↩️ 全家退貨登記（一件一筆）</span></div>
+    <div class="ret-two">
+      <div class="input-row"><label for="retDate">退貨日期</label><input type="date" id="retDate" class="form-control"></div>
+      <div class="input-row"><label for="retCode">訂單編號後三碼（必填）</label><input type="text" id="retCode" class="form-control" maxlength="3" autocapitalize="characters" autocomplete="off" placeholder="例如：A1B" onblur="this.value=this.value.trim().toUpperCase()"></div>
+    </div>
+    <div class="ret-two">
+      <div class="input-row"><label for="retName">客戶姓名（選填）</label><input type="text" id="retName" class="form-control" autocomplete="off"></div>
+      <div class="input-row"><label for="retAmount">退貨金額（必填）</label><input type="number" inputmode="numeric" min="0" id="retAmount" class="form-control" placeholder="例如：836"></div>
+    </div>
+    <div class="input-row"><label>退貨原因（必選）</label><div class="pill-group" id="retReasonPills"></div></div>
+    <div class="input-row hidden" id="retDetailBox"><label id="retDetailLabel"></label><div class="pill-group" id="retDetailPills"></div></div>
+    <div class="input-row"><label>我們負擔的運費（必選）</label><div class="pill-group" id="retFreightPills"></div></div>
+    <div class="input-row"><label>發票（必選）</label><div class="pill-group" id="retInvoicePills"></div></div>
+    <div class="input-row"><label>經手人（必選）</label><div class="pill-group" id="retHandlerPills"></div></div>
+    <div class="input-row"><label for="retNote">備註（選填）</label><input type="text" id="retNote" class="form-control" placeholder="例如：客人說下週再訂"></div>
+    <button class="btn-primary" id="retSubmitBtn" style="width:100%" onclick="submitReturn()">登記這件退貨</button>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>📊 退貨統計</span><button class="btn-small" onclick="loadReturns()">🔄 重新整理</button></div>
+    <div class="seg-control" id="retModeSeg">
+      <button class="seg-btn selected" onclick="setReturnMode('week')">每週</button>
+      <button class="seg-btn" onclick="setReturnMode('month')">每月</button>
+    </div>
+    <div class="month-switch" style="margin:10px 0 0">
+      <button onclick="shiftReturnPeriod(-1)" aria-label="前一期">‹</button><strong id="retPeriodLabel">--</strong><button id="retNextBtn" onclick="shiftReturnPeriod(1)" aria-label="後一期">›</button>
+    </div>
+    <div id="retKpis" class="ret-kpis"></div>
+  </div>
+  <div class="card"><div class="card-title" id="retChartTitle">每週被退件數</div><div id="retChart"></div></div>
+  <div class="card"><div class="card-title">為什麼被退、怎麼改善</div><div id="retWhy"></div>
+    <button class="copy-btn" style="margin-top:8px" onclick="copyReturnReport()">📋 複製這期報告（開會用，不含客人姓名）</button></div>
+  <div class="card"><div class="card-title"><span id="retListTitle">退貨明細</span></div><div id="retList">載入中…</div></div>
+</div>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script>
 var appState = {
@@ -765,6 +831,7 @@ clearAdminIdleTimer();
 updateAdminBtn();
 renderSummaryUI();
 if (appState.trendData) renderTrend(appState.trendData);
+renderReturns();
 showToast(auto
 ? '⏰ 管理模式已閒置 15 分鐘，自動鎖定；核對、刪除、編輯按鈕已隱藏。'
 : '已鎖定管理模式，核對、刪除、編輯按鈕已隱藏。', 'info');
@@ -838,6 +905,7 @@ updateAdminBtn();
 resetAdminIdleTimer();
 renderSummaryUI();
 if (appState.trendData) renderTrend(appState.trendData);
+renderReturns();
 closePinModal();
 showToast('✅ 管理模式已解鎖，可核對、刪除、編輯。', 'success');
 }).catch(function (err) {
@@ -1007,7 +1075,7 @@ function switchTab(tabName, btn) {
 appState.currentTab = tabName;
 document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active');});
 btn.classList.add('active');
-['ship', 'prawn', 'summary', 'trend'].forEach(function (t) {
+['ship', 'prawn', 'summary', 'trend', 'returns'].forEach(function (t) {
 document.getElementById('tab-' + t).classList.add('hidden');
 });
 document.getElementById('shipSubmitBar').classList.add('hidden');
@@ -1016,6 +1084,7 @@ document.getElementById('tab-' + tabName).classList.remove('hidden');
 if (tabName === 'ship') document.getElementById('shipSubmitBar').classList.remove('hidden');
 if (tabName === 'prawn') document.getElementById('prawnSubmitBar').classList.remove('hidden');
 if (tabName === 'trend') loadTrend();
+if (tabName === 'returns') loadReturns();
 }
 
 // 每次載入都依試算表參數重建按鈕群組，保留已選人員與已輸入件數
@@ -1034,6 +1103,7 @@ buildPills('shipHandlerPills', cfg.staffList, appState.shipForm.handler, functio
 buildPills('shipPayerPills', cfg.payerList, appState.shipForm.payer, function (v) { appState.shipForm.payer = v;});
 buildPills('shortageOwnerPills', cfg.staffList, appState.shortage.owner, function (v) { appState.shortage.owner = v;});
 buildPills('shortageOperatorPills', cfg.staffList, appState.shortage.operator || appState.shipForm.handler, function (v) { appState.shortage.operator = v;});
+buildPills('retHandlerPills', cfg.staffList, retState.handler, function (v) { retState.handler = v;});
 buildPills('prawnHandlerPills', cfg.staffList, appState.prawnForm.handler, function (v) { appState.prawnForm.handler = v;});
 buildPills('prawnPayerPills', cfg.payerList, appState.prawnForm.payer, function (v) {
 appState.prawnForm.payer = v;
@@ -4029,6 +4099,306 @@ trendCsvText(),
 copyTextWithFallback(prompt,
 '✅ 已複製 AI 叫貨分析包（含提問指令+數據），貼到 ChatGPT/Gemini 就能直接問。',
 '手動複製 AI 叫貨分析包');
+}
+
+// ===== 全家退貨登記（v2.9.0）=====
+// 每個細項都附一句改善做法，統計時直接列出來；要增減選項改這裡即可。
+var RET_UNKNOWN = '還沒問到';
+var RET_REASONS = {
+'未取件': [
+[RET_UNKNOWN, '用蝦皮聊聊問一下客人，問到再補選原因。'],
+['忘記取、沒看到通知', '包裹到店第 4 天還沒取，用聊聊提醒一次（全家只保留 5 天）。'],
+['時間趕不上 5 天', '出貨前先問 5 天內能不能取，不行就約晚幾天寄或改宅配。'],
+['選錯門市、門市不方便', '出貨前用聊聊跟客人核對取貨門市。'],
+['不想要了、下錯單', '金額大的貨到付款訂單，出貨前先確認還要不要。'],
+['聯絡不上、不回訊息', '記下這位客人，下次貨到付款先等客人回覆再寄。'],
+['客人說沒有下單', '保留對話，向蝦皮客服回報這個帳號。']
+],
+'訂單不成立': [
+['等缺貨商品，寄出時已過時效', '缺貨當天就問客人要換貨還是取消；常缺的商品把備貨天數調長。'],
+['貨有齊，但太晚寄', '每天先出快到期的訂單。'],
+['寄出前客人已取消', '交寄前再看一次訂單狀態，已取消的不要寄。']
+],
+'其他': []
+};
+var RET_COLORS = { '未取件': '#2563EB', '訂單不成立': '#F59E0B', '其他': '#94A3B8' };
+var RET_INVOICE = ['已作廢', '還沒處理', '沒開發票'];
+var retState = { reason: '', detail: '', freight: '', invoice: '', handler: '', editing: '', mode: 'week', cursor: '', data: null, dupOk: '', busy: false };
+
+function goReturnsTab() {
+switchTab('returns', document.querySelectorAll('.tab-btn')[4]);
+window.scrollTo(0, 0);
+}
+function retFee() { return Number((appState.config || {}).familyPrice) || 120; }
+function retPills(id, list, selected, onPick) {
+var box = document.getElementById(id);
+box.innerHTML = '';
+list.forEach(function (item) {
+var value = Array.isArray(item) ? item[0] : item;
+var btn = document.createElement('button');
+btn.className = 'pill' + (value === selected ? ' selected' : '');
+btn.innerText = Array.isArray(item) ? item[1] : item;
+btn.onclick = function () { onPick(value); renderReturnForm(); };
+box.appendChild(btn);
+});
+}
+function renderReturnForm() {
+var dateEl = document.getElementById('retDate');
+if (!dateEl.value) dateEl.value = todayStrLocal();
+dateEl.max = todayStrLocal();
+retPills('retReasonPills', Object.keys(RET_REASONS), retState.reason, function (v) {
+if (retState.reason === v) return;
+retState.reason = v;
+// 剛收到退件通常還不知道原因，未取件先帶「還沒問到」
+retState.detail = v === '未取件' ? RET_UNKNOWN : '';
+retState.freight = v === '未取件' ? String(retFee()) : '';
+});
+var details = (RET_REASONS[retState.reason] || []).map(function (d) { return d[0]; });
+document.getElementById('retDetailBox').classList.toggle('hidden', !details.length);
+document.getElementById('retDetailLabel').innerText = retState.reason === '未取件' ? '客人為什麼沒取（之後可以補）' : '為什麼不成立（必選）';
+retPills('retDetailPills', details, retState.detail, function (v) { retState.detail = v; });
+var fees = [[String(retFee()), money(retFee())], ['0', '不用付']];
+if (retState.freight && !fees.some(function (f) { return f[0] === retState.freight; })) fees.push([retState.freight, money(retState.freight)]);
+retPills('retFreightPills', fees, retState.freight, function (v) { retState.freight = v; });
+retPills('retInvoicePills', RET_INVOICE, retState.invoice, function (v) { retState.invoice = v; });
+document.getElementById('retEditBanner').classList.toggle('hidden', !retState.editing);
+document.getElementById('retName').placeholder = retState.editing ? '不改就留空' : '';
+if (!retState.busy) document.getElementById('retSubmitBtn').innerText = retState.editing ? '儲存修改' : '登記這件退貨';
+}
+function resetReturnForm() {
+var wasEditing = !!retState.editing;
+['retCode', 'retName', 'retAmount', 'retNote'].forEach(function (id) { document.getElementById(id).value = ''; });
+retState.reason = retState.detail = retState.freight = retState.invoice = retState.editing = retState.dupOk = '';
+if (wasEditing) document.getElementById('retDate').value = todayStrLocal();
+renderReturnForm();
+}
+function submitReturn() {
+if (retState.busy) return;
+var p = {
+date: document.getElementById('retDate').value,
+code: document.getElementById('retCode').value.trim().toUpperCase(),
+name: document.getElementById('retName').value.trim(),
+amount: document.getElementById('retAmount').value.trim(),
+reason: retState.reason, detail: retState.detail, freight: retState.freight,
+invoice: retState.invoice, handler: retState.handler,
+note: document.getElementById('retNote').value.trim()
+};
+var miss = !p.date ? '請選退貨日期' : p.date > todayStrLocal() ? '退貨日期不能是未來' :
+!/^[A-Z0-9]{3}$/.test(p.code) ? '訂單編號後三碼要剛好 3 個英文或數字' :
+p.amount === '' || !(Number(p.amount) >= 0) ? '請填退貨金額' :
+!p.reason ? '請選退貨原因' :
+RET_REASONS[p.reason].length && !p.detail ? '請選為什麼不成立' :
+p.reason === '其他' && !p.note ? '選「其他」請在備註寫原因' :
+p.freight === '' ? '請選我們負擔的運費' : !p.invoice ? '請選發票狀態' : !p.handler ? '請選經手人' : '';
+if (miss) { showToast(miss, 'warn'); return; }
+p.amount = Number(p.amount); p.freight = Number(p.freight);
+var dup = retRows().filter(function (r) { return r.id !== retState.editing && r.code === p.code && r.amount === p.amount; })[0];
+var dupKey = p.code + '|' + p.amount;
+if (dup && retState.dupOk !== dupKey) {
+retState.dupOk = dupKey;
+showToast(p.code + '、' + money(p.amount) + ' 在 ' + retMD(dup.date) + ' 登記過了。確定是另一件，再按一次送出。', 'warn');
+return;
+}
+var btn = document.getElementById('retSubmitBtn'), editing = retState.editing;
+retState.busy = true; btn.disabled = true; btn.innerText = '儲存中…';
+(editing ? api('editReturn', { id: editing, payload: p, pin: appState.adminPin }) : api('addReturn', { payload: p })).then(function (res) {
+retState.data = res;
+retState.cursor = p.date;
+resetReturnForm();
+renderReturns();
+showToast(editing ? '✅ 已更新這筆退貨。' : '✅ 已登記 ' + p.code + '。', 'success');
+}).catch(function (err) {
+// 可能已存進去只是回應沒回來，先重抓清單，不直接重送
+showError('退貨登記失敗：' + err.message + '。請先重新整理，確認清單裡沒有這筆再送一次。', loadReturns);
+}).then(function () { retState.busy = false; btn.disabled = false; renderReturnForm(); });
+}
+function loadReturns() {
+renderReturnForm();
+return api('returnsList', {}).then(function (res) {
+retState.data = res;
+renderReturns();
+}).catch(function (err) {
+if (!retState.data) document.getElementById('retList').innerText = '讀取失敗，請按重新整理。';
+showError('退貨資料讀取失敗：' + err.message, loadReturns);
+});
+}
+
+function retRows() { return (retState.data && retState.data.rows) || []; }
+function retMD(d) { return Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10)); }
+// 一週從星期一算到星期日
+function retPeriod(dateStr, mode) {
+var d = parseDateLocal(dateStr);
+if (mode === 'month') return monthRangeStr(d.getFullYear(), d.getMonth(), false);
+var start = addDaysStr(dateStr, -((d.getDay() + 6) % 7));
+return { start: start, end: addDaysStr(start, 6) };
+}
+function retShift(dateStr, mode, n) {
+var p = retPeriod(dateStr, mode);
+if (mode === 'week') return addDaysStr(p.start, 7 * n);
+var d = parseDateLocal(p.start);
+return fmtDateLocal(new Date(d.getFullYear(), d.getMonth() + n, 1));
+}
+function retIn(p) { return retRows().filter(function (r) { return r.date >= p.start && r.date <= p.end; }); }
+function retSum(rows, key) { return rows.reduce(function (a, r) { return a + (Number(r[key]) || 0); }, 0); }
+function retShipped(p) {
+var daily = (retState.data && retState.data.familyShipped) || {};
+return Object.keys(daily).reduce(function (a, d) { return a + (d >= p.start && d <= p.end ? Number(daily[d]) || 0 : 0); }, 0);
+}
+function retLabel(p) {
+return retState.mode === 'month' ? p.start.slice(0, 4) + ' 年 ' + Number(p.start.slice(5, 7)) + ' 月' : retMD(p.start) + '（一）到 ' + retMD(p.end) + '（日）';
+}
+// 每月平均只算已經過完的月份，從第一筆紀錄的月份起算，沒有退件的月份算 0
+function retMonthlyAvg() {
+var thisMonth = todayStrLocal().slice(0, 7), first = '';
+retRows().forEach(function (r) { if (!first || r.date < first) first = r.date; });
+if (!first || first.slice(0, 7) >= thisMonth) return null;
+var months = 0;
+for (var c = first; c.slice(0, 7) < thisMonth; c = retShift(c, 'month', 1)) months++;
+var n = retRows().filter(function (r) { return r.date.slice(0, 7) < thisMonth; }).length;
+return { avg: Math.round(n / months * 10) / 10, months: months };
+}
+function setReturnMode(mode) {
+retState.mode = mode;
+document.querySelectorAll('#retModeSeg .seg-btn').forEach(function (b, i) { b.classList.toggle('selected', (i === 1) === (mode === 'month')); });
+renderReturns();
+}
+function shiftReturnPeriod(n) { pickReturnPeriod(retShift(retState.cursor || todayStrLocal(), retState.mode, n)); }
+function pickReturnPeriod(d) {
+if (d > todayStrLocal()) return;
+retState.cursor = d;
+renderReturns();
+}
+function retWhyGroups(rows) {
+var map = {};
+rows.forEach(function (r) {
+var key = r.reason + '|' + (r.detail || '');
+if (!map[key]) {
+var hit = (RET_REASONS[r.reason] || []).filter(function (d) { return d[0] === r.detail; })[0];
+map[key] = { reason: r.reason, detail: r.detail, count: 0, tip: hit ? hit[1] : '看備註了解情況。' };
+}
+map[key].count++;
+});
+return Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.count - a.count; });
+}
+function retDiffText(diff, mode) {
+return '比' + (mode === 'month' ? '上個月' : '前一週') + (diff ? (diff > 0 ? '多 ' : '少 ') + Math.abs(diff) + ' 件' : '一樣');
+}
+function renderReturns() {
+if (!retState.data) return;
+var mode = retState.mode, cursor = retState.cursor || todayStrLocal();
+var p = retPeriod(cursor, mode), rows = retIn(p);
+var prev = retIn(retPeriod(retShift(cursor, mode, -1), mode));
+var shipped = retShipped(p), avg = retMonthlyAvg();
+var openInv = rows.filter(function (r) { return r.invoice === '還沒處理'; }).length;
+document.getElementById('retPeriodLabel').innerText = retLabel(p);
+document.getElementById('retNextBtn').disabled = retShift(cursor, mode, 1) > todayStrLocal();
+function kpi(label, value, sub, bad) { return '<div class="ret-kpi' + (bad ? ' bad' : '') + '"><span>' + label + '</span><b>' + value + '</b><small>' + sub + '</small></div>'; }
+document.getElementById('retKpis').innerHTML =
+kpi('被退件數', rows.length + ' 件', retDiffText(rows.length - prev.length, mode) + (p.end > todayStrLocal() ? '（還沒過完）' : '')) +
+kpi('賠掉的運費', money(retSum(rows, 'freight')), '退貨金額 ' + money(retSum(rows, 'amount'))) +
+kpi('退件比例', shipped ? (rows.length / shipped * 100).toFixed(1) + '%' : '—', shipped ? '同期全家寄出 ' + shipped + ' 件' : '這段期間沒有全家寄件紀錄') +
+kpi('發票還沒處理', openInv + ' 張', openInv ? '下面明細可以直接勾掉' : '都處理好了', openInv > 0) +
+'<div class="ret-kpi" style="grid-column:1/-1"><span>每月平均被退</span><b>' + (avg ? avg.avg + ' 件' : '—') + '</b><small>' + (avg ? '過去 ' + avg.months + ' 個完整月份的平均' : '滿一個月後開始計算') + '</small></div>';
+
+var n = mode === 'month' ? 6 : 8, cols = [], max = 1;
+// 圖固定停在最近幾期；翻到更早時才往前移
+var steps = 0, end = todayStrLocal();
+while (retPeriod(retShift(end, mode, -(n - 1)), mode).start > p.start && steps++ < 600) end = retShift(end, mode, -1);
+for (var i = n - 1; i >= 0; i--) {
+var cp = retPeriod(retShift(end, mode, -i), mode), cr = retIn(cp);
+cols.push({ p: cp, rows: cr }); max = Math.max(max, cr.length);
+}
+var reasons = Object.keys(RET_REASONS);
+document.getElementById('retChartTitle').innerText = mode === 'month' ? '近 6 個月被退件數' : '近 8 週被退件數';
+document.getElementById('retChart').innerHTML = '<div class="legend-note">' + reasons.map(function (r) { return '<span><i style="background:' + RET_COLORS[r] + '"></i>' + r + '</span>'; }).join('') + '</div><div class="ret-chart">' +
+cols.map(function (c) {
+return '<button class="ret-col' + (c.p.start === p.start ? ' sel' : '') + '" onclick="pickReturnPeriod(\'' + c.p.start + '\')" aria-label="' + retMD(c.p.start) + ' 起 ' + c.rows.length + ' 件"><b>' + c.rows.length + '</b><span class="ret-stack">' +
+reasons.map(function (r) {
+var k = c.rows.filter(function (x) { return x.reason === r; }).length;
+return k ? '<i style="height:' + Math.round(k / max * 118) + 'px;background:' + RET_COLORS[r] + '"></i>' : '';
+}).join('') + '</span><span class="ret-lab">' + (mode === 'month' ? Number(c.p.start.slice(5, 7)) + '月' : retMD(c.p.start)) + '</span></button>';
+}).join('') + '</div>';
+
+document.getElementById('retWhy').innerHTML = retWhyGroups(rows).map(function (g) {
+return '<div class="ret-why"><div><span>' + esc(g.reason) + (g.detail ? '：' + esc(g.detail) : '') + '</span><span>' + g.count + ' 件</span></div><p>' + esc(g.tip) + '</p></div>';
+}).join('') || '<div class="kpi-sub">這段期間沒有退貨。</div>';
+
+document.getElementById('retListTitle').innerText = '退貨明細（' + rows.length + ' 件）';
+document.getElementById('retList').innerHTML = rows.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; }).map(retRowHtml).join('') || '<div class="kpi-sub">這段期間沒有退貨。</div>';
+}
+function retRowHtml(r) {
+var id = esc(r.id), acts = '';
+if (r.invoice === '還沒處理') acts += '<button class="btn-small" onclick="patchReturn(this,\'' + id + '\',\'invoice\',\'已作廢\')">發票已作廢</button>';
+if (isAdmin()) acts += '<button class="btn-small" onclick="editReturn(\'' + id + '\')">修改</button><button class="btn-del" onclick="deleteReturn(this,\'' + id + '\')">刪除</button>';
+return '<div class="ret-row"><div class="top"><span>' + retMD(r.date) + '　' + esc(r.code) + (r.name ? '　' + esc(r.name) : '') + '</span><span>' + money(r.amount) + '</span></div>' +
+'<div>' + esc(r.reason) + (r.detail ? '：' + esc(r.detail) : '') + '</div>' +
+'<div class="sub">運費 ' + money(r.freight) + '｜發票<span' + (r.invoice === '還沒處理' ? ' class="unpaid-warn"' : '') + '>' + esc(r.invoice) + '</span>｜經手 ' + esc(r.handler) + (r.note ? '｜' + esc(r.note) : '') + '</div>' +
+(r.detail === RET_UNKNOWN ? '<select aria-label="補選原因" onchange="patchReturn(this,\'' + id + '\',\'detail\',this.value)"><option value="">問到原因了？點這裡補選</option>' +
+RET_REASONS['未取件'].slice(1).map(function (d) { return '<option>' + d[0] + '</option>'; }).join('') + '</select>' : '') +
+(acts ? '<div class="acts">' + acts + '</div>' : '') + '</div>';
+}
+function patchReturn(el, id, field, value) {
+if (!value) return;
+if (!retState.handler) {
+if (el.tagName === 'SELECT') el.value = '';
+showToast('請先在上面的登記表選經手人（你的名字）', 'warn');
+return;
+}
+el.disabled = true;
+api('patchReturn', { id: id, field: field, value: value, operator: retState.handler }).then(function (res) {
+retState.data = res;
+showToast('✅ 已更新。', 'success');
+}).catch(function (err) {
+showError('更新失敗：' + err.message, loadReturns);
+}).then(renderReturns);
+}
+function editReturn(id) {
+var r = retRows().filter(function (x) { return x.id === id; })[0];
+if (!r) return;
+retState.editing = id;
+['reason', 'detail', 'invoice', 'handler'].forEach(function (k) { retState[k] = r[k] || ''; });
+retState.freight = String(r.freight);
+document.getElementById('retDate').value = r.date;
+document.getElementById('retCode').value = r.code;
+document.getElementById('retName').value = ''; // 清單的姓名是遮過的，不能帶回表單存掉原名
+document.getElementById('retAmount').value = r.amount;
+document.getElementById('retNote').value = r.note || '';
+setPillSelected('retHandlerPills', r.handler);
+renderReturnForm();
+window.scrollTo(0, 0);
+}
+function deleteReturn(btn, id) {
+if (!btn.dataset.armed) {
+btn.dataset.armed = '1'; btn.innerText = '確定刪除？';
+setTimeout(function () { if (!btn.disabled) { delete btn.dataset.armed; btn.innerText = '刪除'; } }, 4000);
+return;
+}
+btn.disabled = true;
+api('deleteReturn', { id: id, pin: appState.adminPin }).then(function (res) {
+retState.data = res;
+if (retState.editing === id) resetReturnForm();
+showToast('✅ 已刪除。', 'success');
+}).catch(function (err) { showError('刪除失敗：' + err.message, loadReturns); }).then(renderReturns);
+}
+function returnReportText() {
+var mode = retState.mode, cursor = retState.cursor || todayStrLocal(), p = retPeriod(cursor, mode), rows = retIn(p);
+var prev = retIn(retPeriod(retShift(cursor, mode, -1), mode)), shipped = retShipped(p), avg = retMonthlyAvg();
+var openInv = rows.filter(function (r) { return r.invoice === '還沒處理'; }).length;
+var lines = ['↩️ 全家退貨報告｜' + retLabel(p),
+'被退 ' + rows.length + ' 件（' + (p.end > todayStrLocal() ? '還沒過完，' : '') + retDiffText(rows.length - prev.length, mode) + '）',
+'賠掉運費 ' + money(retSum(rows, 'freight')) + '｜退貨金額 ' + money(retSum(rows, 'amount'))];
+if (shipped) lines.push('同期全家寄出 ' + shipped + ' 件，退件比例 ' + (rows.length / shipped * 100).toFixed(1) + '%');
+if (avg) lines.push('每月平均被退 ' + avg.avg + ' 件');
+lines.push('發票還沒處理 ' + openInv + ' 張');
+if (rows.length) {
+lines.push('', '原因與改善：');
+retWhyGroups(rows).forEach(function (g) { lines.push('・' + g.reason + (g.detail ? '：' + g.detail : '') + ' ' + g.count + ' 件', '　→ ' + g.tip); });
+}
+return lines.join('\n');
+}
+function copyReturnReport() {
+if (!retState.data) return;
+copyTextWithFallback(returnReportText(), '✅ 已複製退貨報告。', '手動複製退貨報告');
 }
 </script>
 </body>
